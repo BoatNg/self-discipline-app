@@ -9,6 +9,7 @@ import {
   type CloudBackupMeta
 } from '@/utils/cloudBackup'
 import { useUrgeStore } from './useUrgeStore'
+import { currentShareCode } from '@/utils/shareCode'
 
 export interface CloudUserInfo {
   id: string
@@ -108,9 +109,15 @@ export const useCloudStore = defineStore('cloud', () => {
     authError.value = null
     signingIn.value = true
     try {
+      // 回到首页，并保留 sharecode：托管方没有它就会拦成「链接不完整」
       const back = new URL(location.href)
       back.pathname = '/'
+      back.hash = ''
       for (const key of ['code', 'state', 'provider']) back.searchParams.delete(key)
+      if (!back.searchParams.has('sharecode')) {
+        const code = currentShareCode()
+        if (code) back.searchParams.set('sharecode', code)
+      }
 
       const { data, error } = await cloud.auth.signInWithOAuth({
         provider: 'workbuddy',

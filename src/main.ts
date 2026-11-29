@@ -7,6 +7,7 @@ import persistedstate from 'pinia-plugin-persistedstate'
 import App from './App.vue'
 import router from './router'
 import { handleAuthRedirect } from './utils/authBoot'
+import { rememberShareCode } from './utils/shareCode'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -16,10 +17,12 @@ app.use(pinia)
 app.use(router)
 
 /**
- * 先处理登录回调，再挂载应用。
+ * 先补齐 sharecode（托管方要求 URL 带着它），再处理登录回调，最后挂载应用。
  * 回调必须在路由守卫之前完成，否则一次性 code 会先被页面切换丢掉。
  */
 async function bootstrap() {
+  rememberShareCode()
+
   let authError: string | null = null
   try {
     authError = await handleAuthRedirect()

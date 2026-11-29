@@ -1,8 +1,16 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 
+/**
+ * 用 hash 路由（URL 形如 /?sharecode=xxx#/settings）。
+ *
+ * 原因：发布用的静态托管没有 SPA 回退——history 模式下整页访问 /settings
+ * 会被服务端直接 404；而托管方还要求 URL 上带 sharecode，path 一旦变化
+ * 更容易触发「链接不完整」拦页。hash 路由让所有页面都停在 "/"，
+ * 刷新、深链接、微信内打开都不会再落到不存在的路径上。
+ */
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: createWebHashHistory(),
   routes: [
     {
       path: '/',
