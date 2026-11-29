@@ -6,7 +6,7 @@
 
 - Vue 3 (`<script setup>` Composition API), Vite 5, TypeScript strict
 - Pinia + `pinia-plugin-persistedstate` (localStorage), Vue Router, Tailwind CSS
-- **Supabase** (optional auth + cloud backup)
+- **Local-first**, with optional WorkBuddy Cloud Service for auth + cloud backup. Data lives in localStorage; cloud is only used when the user signs in. Backup/restore via JSON file (`src/utils/localBackup.ts`) or cloud snapshots (`src/utils/cloudBackup.ts`)
 - PWA via `vite-plugin-pwa` (auto-update SW, offline-capable)
 - Testing: Vitest (no config file — reads from `vite.config.ts`)
 - Lint: ESLint (`@vue/eslint-config-typescript` + `@vue/eslint-config-prettier`)
@@ -35,9 +35,16 @@ npm run test:coverage  # vitest run --coverage
 - `src/App.vue` — header/nav shell, hides during intervention flow
 - `index.html` — lang `zh-CN`, Chinese PWA manifest "慢一点"
 
-### Stores (Pinia, both persisted)
-- `useUrgeStore` — key `self-discipline-app-store`, paths: `tasks`, `urgeLogs`, `checkInRecords`
-- `useAuthStore` — key `self-discipline-app-auth`, paths: `user`, `lastSyncTime`, `hasCloudData`
+### Stores (Pinia, persisted)
+- `useUrgeStore` — key `self-discipline-app-store`, paths: `tasks`, `urgeLogs`, `checkInRecords`, `nians`
+- `useCloudStore` — **not persisted**: login session lives in the SDK, cloud backup meta is refetched on init. Holds `user`, `uploadCurrentData()`, `loadLatestFromCloud()`, `applyCloudBackup()`
+
+### Cloud (WorkBuddy Cloud Service, app `wbapp_VRBtkfoUO8CxI2wPfOrkdI`)
+- `src/config/cloud.ts` — `publicConfig` values (endpoint / oauthRelayBaseUrl / publishableKey), safe to ship
+- `src/utils/cloud.ts` — single `createWorkBuddyCloud<Database>()` client + `toFriendlyMessage()`
+- `src/utils/cloudBackup.ts` — `app_backups` table CRUD (insert snapshot / latest / summary / delete)
+- `src/utils/authBoot.ts` — OAuth callback dispatcher, called from `main.ts` **before** mount
+- DB table `app_backups` (RLS on, owner-only): each upload appends a snapshot row, restore reads the newest
 
 ### Core Types (`src/types/index.ts`)
 - `InterventionType`: `'TIMER' | 'BREATHE' | 'DUMP'`
@@ -61,8 +68,12 @@ npm run test:coverage  # vitest run --coverage
 ## Gotchas
 
 - **TypeScript**: `tsconfig.json` excludes `src/**/__tests__/*` from type checking. `noUnusedLocals` and `noUnusedParameters` are errors.
-- **Supabase**: `.env` is gitignored but required locally. Vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Without them, app throws on import of `src/utils/supabase.ts`.
 - **Vitest**: No separate config — it reads `vite.config.ts` automatically. `jsdom` is the test environment (devDependency). No test files exist yet.
+- **ESLint**: `@typescript-eslint/no-unused-vars` and `vue/no-unused-vars` are errors. Note: `npm run lint` currently fails with pre-existing parser errors on `.vue`/`.ts` files (bad parser config) — prettier formatting still works.
+- **No .env needed**: the app reads no env vars. Cloud config lives in `src/config/cloud.ts` and must only ever hold `publicConfig` values (never a secret).
+- **Cloud requires the published domain**: the data plane enforces an exact Origin match, so `localhost` / preview cannot exercise login or DB writes — verify on `https://yinian-impulse-pwa.app.workbuddy.host`. Republishing must reuse `appId` `wbapp_VRBtkfoUO8CxI2wPfOrkdI`, otherwise the reserved domain changes and cloud login breaks.
+- **OAuth callback order**: `main.ts` awaits `handleAuthRedirect()` before `app.mount()`; moving it after any route guard drops the one-time `code`.
+- **Cloud DB writes never send `owner_id`** — `DEFAULT auth.uid()` + RLS own it. An empty array returned by an update/delete means RLS filtered it, not success.
 - **PWA**: Dev server runs **HTTPS** (required by SW), uses `@vitejs/plugin-basic-ssl` with a generated self-signed cert.
 - **Pinia persistence**: Uses Options API `persist` block (not `persistedState` auto-ref), explicit key + paths required.
 - **ESLint**: `@typescript-eslint/no-unused-vars` and `vue/no-unused-vars` are errors.
@@ -72,10 +83,11 @@ npm run test:coverage  # vitest run --coverage
 | Path | Purpose |
 |------|---------|
 | `src/stores/useUrgeStore.ts` | Core state: tasks, logs, check-ins, intervention lifecycle |
-| `src/stores/useAuthStore.ts` | Auth + cloud sync state |
-| `src/composables/useAuth.ts` | Supabase auth operations |
-| `src/composables/useCloudSync.ts` | Supabase `user_backups` table CRUD |
-| `src/utils/supabase.ts` | Supabase client singleton |
+| `src/utils/localBackup.ts` | Local JSON backup: build / download / validate / read backup files |
+| `src/utils/cloudBackup.ts` | Cloud snapshot upload / latest / summary / delete (`app_backups`) |
+| `src/stores/useCloudStore.ts` | Cloud login state + upload/restore orchestration |
+| `src/components/CloudLoginModal.vue` | Phone-OTP + WorkBuddy account login UI |
+| `src/config/cloud.ts` | Cloud `publicConfig` (endpoint / relay / publishableKey) |
 | `src/utils/streakCalculator.ts` | Calendar data, streak, task-day-status logic |
 
 ## Existing Instructions

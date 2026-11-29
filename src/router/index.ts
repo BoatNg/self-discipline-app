@@ -65,18 +65,6 @@ const router = createRouter({
       meta: { title: '写一念' }
     },
     {
-      path: '/auth/callback',
-      name: 'auth-callback',
-      component: () => import('@/views/AuthCallbackView.vue'),
-      meta: { title: '认证回调', public: true }
-    },
-    {
-      path: '/auth/update-password',
-      name: 'auth-update-password',
-      component: () => import('@/views/AuthUpdatePasswordView.vue'),
-      meta: { title: '重置密码', public: true }
-    },
-    {
       path: '/:pathMatch(.*)*',
       redirect: '/'
     }

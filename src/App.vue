@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-calm-50" style="overscroll-behavior: none;">
+  <div class="min-h-screen bg-calm-50" style="overscroll-behavior: none">
     <header v-if="showHeader" class="sticky top-0 z-10 bg-white shadow-sm safe-top">
       <div class="container mx-auto px-4 py-3">
         <h1 class="text-xl font-semibold text-calm-800">{{ currentTitle }}</h1>
@@ -32,24 +32,48 @@
           <span class="text-xs">{{ item.label }}</span>
         </router-link>
       </div>
-    </nav >
+    </nav>
     <PWAStatus />
+
+    <!-- 云同步提示条 -->
+    <div
+      v-if="cloudNotice"
+      class="fixed top-0 left-0 right-0 z-50 bg-amber-50 border-b border-amber-200 px-4 py-2 safe-top"
+    >
+      <div class="container mx-auto flex items-center justify-between text-sm text-amber-800">
+        <span>☁️ {{ cloudNotice }}</span>
+        <button class="ml-3 text-amber-500" @click="cloudNotice = ''">✕</button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import { useCloudStore } from '@/stores/useCloudStore'
 import PWAStatus from '@/components/PWAStatus.vue'
-import { useKeepAlive } from '@/composables/useKeepAlive'
 
 const route = useRoute()
 const store = useUrgeStore()
-const { start, stop } = useKeepAlive()
+const cloudStore = useCloudStore()
 
-onMounted(start)
-onUnmounted(stop)
+const cloudNotice = ref('')
+
+const onAuthError = (event: Event) => {
+  const detail = (event as CustomEvent<string>).detail
+  if (detail) cloudNotice.value = detail
+}
+
+onMounted(() => {
+  void cloudStore.init()
+  window.addEventListener('cloud-auth-error', onAuthError as EventListener)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('cloud-auth-error', onAuthError as EventListener)
+})
 
 const currentTitle = computed(() => {
   return (route.meta.title as string) || '一念'

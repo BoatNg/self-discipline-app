@@ -87,3 +87,10 @@ coverage/
 # uploads/
 # 示例：如果有本地脚本
 # scripts/local/
+# ===================== 本项目补充 =====================
+# 应用标记文件（本地生成，随发布变化）
+.wbapp_*.genie
+# WorkBuddy 工作区数据（记忆、临时文件）
+.workbuddy/
+# 截图产物
+shots/

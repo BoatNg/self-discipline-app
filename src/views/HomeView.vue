@@ -80,11 +80,13 @@
     </div>
 
     <!-- 念 -->
-    <div class="mb-6">
+    <div class="mb-6" :class="sortedTasks.length === 0 ? 'mt-10 border-t border-calm-200 pt-6' : ''">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="text-lg font-medium text-calm-800">念</h3>
+        <h3 class="text-lg font-medium text-calm-800 flex items-center gap-2">
+          <span>✍️</span><span>念</span>
+        </h3>
         <div class="flex items-center gap-2" v-if="store.recentNians.length > 0">
-          <button @click="goToNewNian" class="text-xs text-primary-600 hover:text-primary-700">+ 写一念</button>
+          <button @click="goToNewNian" class="px-3 py-1 text-sm rounded-lg bg-primary-100 text-primary-700 hover:bg-primary-200 transition-colors font-medium">+ 写一念</button>
           <button @click="goToNianList" class="text-xs text-calm-500 hover:text-calm-700">&rarr;</button>
         </div>
       </div>

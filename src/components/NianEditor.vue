@@ -100,11 +100,11 @@
           v-for="m in moodOptions"
           :key="m.value"
           @click="selectedMood = m.value"
-          class="w-7 h-7 flex items-center justify-center rounded-full text-sm transition-all"
+          class="w-9 h-9 flex items-center justify-center rounded-full transition-all leading-none"
           :class="selectedMood === m.value ? 'bg-calm-200 ring-2 ring-calm-400 scale-110' : 'hover:bg-calm-100'"
           :title="m.label"
         >
-          {{ m.icon }}
+          <span class="text-lg leading-none">{{ m.icon }}</span>
         </button>
       </div>
     </div>

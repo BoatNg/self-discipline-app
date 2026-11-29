@@ -145,64 +145,91 @@
       </p>
     </div>
 
-    
-
-    <!-- 云端同步 -->
+    <!-- 云同步 -->
     <div class="card mb-6">
       <h3 class="font-medium text-calm-800 mb-3 flex items-center">
         <span class="mr-2">☁️</span>
-        云端同步
+        云同步
       </h3>
-      <p class="text-sm text-calm-500 mb-4">用于备份与恢复本地数据</p>
 
-      <div v-if="!authStore.isAuthenticated">
-        <p class="text-calm-600 mb-4">
-          登录后可将你的数据备份到云端，用于多设备恢复或防止数据丢失。
+      <template v-if="!cloudStore.isSignedIn">
+        <p class="text-sm text-calm-500 mb-4">
+          登录后可以把任务、打卡记录和念备份到云端，换手机或换浏览器时一键恢复。
         </p>
-        <button @click="showLoginModal = true" class="btn-primary w-full">登录 / 注册</button>
-      </div>
+        <button @click="showCloudLogin = true" class="btn-primary w-full">登录 / 注册</button>
+        <p class="text-xs text-calm-400 mt-3">
+          支持手机号验证码登录，也可以使用 WorkBuddy 账号登录。
+        </p>
+      </template>
 
-      <div v-else>
-        <div class="mb-4">
-          <p class="text-sm text-calm-600">已登录：{{ authStore.user?.email }}</p>
-          <p v-if="lastSyncTime" class="text-xs text-calm-400 mt-1">
-            上次云端更新时间：{{ formatDate(lastSyncTime) }}
+      <template v-else>
+        <div class="mb-4 space-y-1">
+          <p class="text-sm text-calm-700">
+            已登录：<span class="font-medium">{{ cloudStore.displayName }}</span>
           </p>
-          <p v-else-if="authStore.hasCloudData" class="text-xs text-calm-400 mt-1">
-            云端有备份数据
+          <p v-if="cloudStore.latestBackup" class="text-xs text-calm-400">
+            云端最近备份：{{ formatCloudTime(cloudStore.latestBackup.createdAt) }} ·
+            {{ cloudStore.latestBackup.taskCount }} 个任务 /
+            {{ cloudStore.latestBackup.nianCount }} 条念
           </p>
-          <p v-else class="text-xs text-calm-400 mt-1">云端暂无备份数据</p>
+          <p v-else-if="cloudStore.summaryLoaded" class="text-xs text-calm-400">
+            云端还没有备份，建议先上传当前数据
+          </p>
+          <p v-else class="text-xs text-calm-400">正在读取云端数据...</p>
         </div>
 
         <div class="space-y-3">
           <button
-            @click="handleUpload"
-            :disabled="syncLoading"
-            class="btn-primary w-full flex items-center justify-center"
+            @click="handleCloudUpload"
+            :disabled="cloudStore.uploading"
+            class="btn-primary w-full"
           >
-            <span v-if="syncLoading">上传中...</span>
-            <span v-else>☁️ 上传到云端</span>
+            {{ cloudStore.uploading ? '上传中...' : '☁️ 上传到云端' }}
           </button>
 
           <button
-            v-if="authStore.hasCloudData"
-            @click="handleDownload"
-            :disabled="syncLoading"
-            class="btn-secondary w-full flex items-center justify-center"
+            v-if="cloudStore.latestBackup"
+            @click="handleCloudRestore"
+            :disabled="cloudStore.restoring"
+            class="btn-secondary w-full"
           >
-            <span v-if="syncLoading">下载中...</span>
-            <span v-else>📥 从云端恢复</span>
+            {{ cloudStore.restoring ? '读取中...' : '📥 从云端恢复' }}
           </button>
 
-          <button
-            @click="handleSignOut"
-            :disabled="syncLoading"
-            class="btn-secondary w-full text-sm border-calm-200"
-          >
-            退出登录
-          </button>
+          <button @click="handleCloudSignOut" class="btn-secondary w-full text-sm">退出登录</button>
         </div>
+
+        <p class="text-xs text-calm-400 mt-3">
+          每次上传都会生成一条云端快照，恢复时使用最新的一条。本地数据不会被自动覆盖。
+        </p>
+      </template>
+    </div>
+
+    <!-- 本地备份 -->
+    <div class="card mb-6">
+      <h3 class="font-medium text-calm-800 mb-3 flex items-center">
+        <span class="mr-2">💾</span>
+        本地备份
+      </h3>
+      <p class="text-sm text-calm-500 mb-4">
+        数据只保存在当前设备的浏览器中。导出备份文件可用于防丢失或迁移到其他设备。
+      </p>
+
+      <div class="space-y-3">
+        <button @click="handleExport" class="btn-primary w-full">导出备份文件</button>
+        <button @click="pickBackupFile" class="btn-secondary w-full">从备份文件恢复</button>
+        <input
+          ref="fileInput"
+          type="file"
+          accept="application/json,.json"
+          class="hidden"
+          @change="handleFileChange"
+        />
       </div>
+
+      <p class="text-xs text-calm-400 mt-3">
+        提示：导出的 JSON 文件保存在浏览器下载目录，可自行拷贝到网盘或 U 盘保管。
+      </p>
     </div>
 
     <!-- 数据管理 -->
@@ -212,7 +239,8 @@
         <div class="flex justify-between items-center">
           <span class="text-calm-600">存储的数据</span>
           <span class="text-calm-800 font-medium">
-            {{ store.tasks.length }} 个任务, {{ store.urgeLogs.length }} 条记录
+            {{ store.tasks.length }} 个任务, {{ store.nians.length }} 条念,
+            {{ store.urgeLogs.length }} 条记录
           </span>
         </div>
 
@@ -231,8 +259,9 @@
     <div class="card">
       <h3 class="font-medium text-calm-800 mb-3">关于应用</h3>
       <div class="text-calm-600 text-sm space-y-2">
-        <p>版本: 1.3.0</p>
-        <p>这是一个本地运行的PWA应用，所有数据都保存在您的设备上。</p>
+        <p>版本: 1.4.0</p>
+        <p>本地优先：不登录也能完整使用，数据保存在您的设备浏览器中。</p>
+        <p>登录后可开启云同步，把数据备份到云端并在换设备时恢复。</p>
         <p class="text-xs text-calm-400 mt-4">「一念」- 冲动管理工具</p>
       </div>
     </div>
@@ -246,7 +275,9 @@
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
         <div class="text-6xl text-red-500 mb-4 text-center">⚠️</div>
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认清除数据</h3>
-        <p class="text-calm-600 text-center mb-6">这将删除所有任务和记录，无法恢复。确定继续吗？</p>
+        <p class="text-calm-600 text-center mb-6">
+          这将删除所有任务、念与记录，无法恢复。确定继续吗？
+        </p>
 
         <div class="flex space-x-3">
           <button @click="showConfirmClear = false" class="btn-secondary flex-1">取消</button>
@@ -256,82 +287,97 @@
         </div>
       </div>
     </div>
-    <!-- 登录弹窗 -->
-    <LoginModal
-      v-if="showLoginModal"
-      :is-open="showLoginModal"
-      @close="showLoginModal = false"
-      @success="handleLoginSuccess"
-    />
-
-    <!-- 冲突解决弹窗 -->
-    <div
-      v-if="showConflictModal"
-      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-      @click.self="showConflictModal = false"
-    >
-      <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div class="text-6xl text-yellow-500 mb-4 text-center">⚠️</div>
-        <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">云端有更新的数据</h3>
-        <p class="text-calm-600 text-center mb-4">云端的数据比本地数据更新时间更晚。</p>
-        <p class="text-calm-600 text-center mb-6">强制上传将覆盖云端数据。</p>
-
-        <div class="flex space-x-3">
-          <button @click="showConflictModal = false" class="btn-secondary flex-1">取消</button>
-          <button @click="forceUpload" class="btn-primary flex-1">强制上传</button>
-        </div>
-      </div>
-    </div>
-
     <!-- 恢复确认弹窗 -->
     <div
-      v-if="showRestoreConfirmModal"
+      v-if="pendingBackup"
       class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-      @click.self="showRestoreConfirmModal = false"
+      @click.self="cancelRestore"
     >
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
         <div class="text-6xl text-blue-500 mb-4 text-center">📥</div>
-        <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认从云端恢复</h3>
-        <p class="text-calm-600 text-center mb-4">这将使用云端数据覆盖本地所有任务和记录。</p>
-        <p class="text-calm-600 text-center mb-6">本地现有数据将丢失，无法恢复。确定继续吗？</p>
+        <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认恢复备份</h3>
+        <p class="text-calm-600 text-center mb-4">
+          备份包含 {{ pendingBackup.tasks.length }} 个任务、{{
+            pendingBackup.urgeLogs.length
+          }}
+          条冲动记录、{{ pendingBackup.nians?.length || 0 }}
+          条念。
+        </p>
+        <p class="text-calm-600 text-center mb-6">
+          恢复后将覆盖本地现有的全部数据，且无法撤销。确定继续吗？
+        </p>
 
         <div class="flex space-x-3">
-          <button @click="showRestoreConfirmModal = false" class="btn-secondary flex-1">
-            取消
-          </button>
+          <button @click="cancelRestore" class="btn-secondary flex-1">取消</button>
           <button @click="confirmRestore" class="btn-primary flex-1">确认恢复</button>
         </div>
       </div>
     </div>
 
-  <!-- 任务删除确认弹窗 -->
-  <div
-    v-if="showTaskDeleteConfirmModal"
-    class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
-    @click.self="cancelTaskDelete"
-  >
-    <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-      <div class="text-6xl text-red-500 mb-4 text-center">⚠️</div>
-      <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认删除任务</h3>
-      <p class="text-calm-600 text-center mb-4">「{{ taskToDelete?.name }}」</p>
-      <p class="text-calm-600 text-center mb-6">
-        这将删除该任务以及所有关联的冲动记录和打卡记录，无法恢复。确定继续吗？
-      </p>
+    <!-- 任务删除确认弹窗 -->
+    <div
+      v-if="showTaskDeleteConfirmModal"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+      @click.self="cancelTaskDelete"
+    >
+      <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+        <div class="text-6xl text-red-500 mb-4 text-center">⚠️</div>
+        <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认删除任务</h3>
+        <p class="text-calm-600 text-center mb-4">「{{ taskToDelete?.name }}」</p>
+        <p class="text-calm-600 text-center mb-6">
+          这将删除该任务以及所有关联的冲动记录和打卡记录，无法恢复。确定继续吗？
+        </p>
 
-      <div class="flex space-x-3">
-        <button @click="cancelTaskDelete" class="btn-secondary flex-1">取消</button>
-        <button @click="confirmTaskDelete" class="btn-primary flex-1 bg-red-500 hover:bg-red-600">
-          确认删除
-        </button>
+        <div class="flex space-x-3">
+          <button @click="cancelTaskDelete" class="btn-secondary flex-1">取消</button>
+          <button @click="confirmTaskDelete" class="btn-primary flex-1 bg-red-500 hover:bg-red-600">
+            确认删除
+          </button>
+        </div>
       </div>
     </div>
-  </div>
 
     <!-- 通知容器 -->
     <NotificationContainer :notifications="notifications" @remove="removeNotification" />
 
     <!-- 倾诉选项管理弹窗 -->
     <DumpOptionsManager :is-open="showDumpManager" @close="showDumpManager = false" />
+
+    <!-- 云端同步登录弹窗 -->
+    <CloudLoginModal
+      :is-open="showCloudLogin"
+      @close="showCloudLogin = false"
+      @success="handleCloudLoginSuccess"
+    />
+
+    <!-- 云端数据恢复确认 -->
+    <div
+      v-if="pendingCloudBackup"
+      class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+      @click.self="pendingCloudBackup = null"
+    >
+      <div class="bg-white rounded-2xl p-6 w-full max-w-md">
+        <div class="text-6xl text-blue-500 mb-4 text-center">☁️</div>
+        <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认从云端恢复</h3>
+        <p class="text-calm-600 text-center mb-4">
+          云端备份包含 {{ pendingCloudBackup.taskCount }} 个任务、{{
+            pendingCloudBackup.urgeCount
+          }}
+          条冲动记录、{{ pendingCloudBackup.nianCount }} 条念。
+        </p>
+        <p class="text-calm-500 text-xs text-center mb-4">
+          备份时间：{{ formatCloudTime(pendingCloudBackup.createdAt) }}
+        </p>
+        <p class="text-calm-600 text-center mb-6">
+          恢复后将覆盖本地现有的全部数据，且无法撤销。确定继续吗？
+        </p>
+
+        <div class="flex space-x-3">
+          <button @click="pendingCloudBackup = null" class="btn-secondary flex-1">取消</button>
+          <button @click="confirmCloudRestore" class="btn-primary flex-1">确认恢复</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -339,28 +385,30 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import { useAuthStore } from '@/stores/useAuthStore'
-import { useCloudSync } from '@/composables/useCloudSync'
+import { useCloudStore } from '@/stores/useCloudStore'
 import { useNotification } from '@/composables/useNotification'
-import LoginModal from '@/components/LoginModal.vue'
 import NotificationContainer from '@/components/NotificationContainer.vue'
 import DumpOptionsManager from '@/components/DumpOptionsManager.vue'
-import type { Task } from '@/types'
+import CloudLoginModal from '@/components/CloudLoginModal.vue'
+import { buildBackupFile, downloadBackup, readBackupFile } from '@/utils/localBackup'
+import type { Task, BackupFile } from '@/types'
+import type { CloudBackupRecord } from '@/utils/cloudBackup'
 
 const router = useRouter()
 const store = useUrgeStore()
-const authStore = useAuthStore()
-const cloudSync = useCloudSync()
+const cloudStore = useCloudStore()
 const { notifications, showSuccess, showError, removeNotification } = useNotification()
 
 const showConfirmClear = ref(false)
-const showLoginModal = ref(false)
-const showConflictModal = ref(false)
-const showRestoreConfirmModal = ref(false)
 const showDumpManager = ref(false)
-const syncLoading = ref(false)
-const lastSyncTime = ref<number | null>(null)
-const pendingUploadData = ref<any>(null)
+const showCloudLogin = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+const pendingBackup = ref<BackupFile | null>(null)
+const pendingCloudBackup = ref<CloudBackupRecord | null>(null)
+
+onMounted(() => {
+  void cloudStore.refreshCloudSummary()
+})
 
 // 任务删除相关状态
 const showTaskDeleteConfirmModal = ref(false)
@@ -387,6 +435,7 @@ const confirmClearData = () => {
   store.tasks = []
   store.urgeLogs = []
   store.checkInRecords = []
+  store.nians = []
   showConfirmClear.value = false
 }
 
@@ -440,183 +489,120 @@ const formatDate = (timestamp: number) => {
   }
 }
 
-const handleLoginSuccess = async () => {
-  showLoginModal.value = false
-
+// 本地备份：导出为 JSON 文件
+const handleExport = () => {
   try {
-    syncLoading.value = true
-    if (authStore.user) {
-      const backup = await cloudSync.getUserBackup(authStore.user.id)
-      authStore.setHasCloudData(!!backup)
-      if (backup?.updated_at) {
-        lastSyncTime.value = new Date(backup.updated_at).getTime()
-      }
-    }
+    const backup = buildBackupFile({
+      tasks: store.tasks,
+      urgeLogs: store.urgeLogs,
+      checkInRecords: store.checkInRecords,
+      dumpOptions: store.dumpOptions,
+      nians: store.nians
+    })
+    downloadBackup(backup)
+    showSuccess('备份文件已导出')
   } catch (err) {
-    console.error('检查云端数据失败:', err)
-  } finally {
-    syncLoading.value = false
+    console.error('导出备份失败:', err)
+    showError('导出备份失败')
   }
 }
 
-const handleUpload = async () => {
-  if (!authStore.user) return
+const pickBackupFile = () => {
+  fileInput.value?.click()
+}
 
-  syncLoading.value = true
+const handleFileChange = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // 清空 value，保证同一文件可以重复选择
+  input.value = ''
+  if (!file) return
+
   try {
-    const backupData = {
-        tasks: store.tasks,
-        urgeLogs: store.urgeLogs,
-        checkInRecords: store.checkInRecords,
-        dumpOptions: store.dumpOptions,
-        nians: store.nians,
-        lastSyncAt: Date.now()
-      }
+    pendingBackup.value = await readBackupFile(file)
+  } catch (err) {
+    console.error('读取备份文件失败:', err)
+    showError((err as Error).message || '读取备份文件失败')
+  }
+}
 
-    const conflictCheck = await cloudSync.checkForConflicts(
-      authStore.user.id,
-      authStore.lastSyncTime || undefined
-    )
+const cancelRestore = () => {
+  pendingBackup.value = null
+}
 
-    if (conflictCheck?.hasConflict) {
-      pendingUploadData.value = backupData
-      showConflictModal.value = true
-      syncLoading.value = false
+const confirmRestore = () => {
+  if (!pendingBackup.value) return
+
+  const { tasks, urgeLogs, checkInRecords, dumpOptions, nians } = pendingBackup.value
+
+  store.tasks = tasks
+  store.urgeLogs = urgeLogs
+  store.checkInRecords = checkInRecords
+  if (dumpOptions && dumpOptions.length > 0) {
+    store.dumpOptions = dumpOptions
+  }
+  if (nians) {
+    store.nians = nians
+  }
+
+  pendingBackup.value = null
+  showSuccess('数据已从备份恢复')
+}
+
+// ============ 云同步 ============
+
+const formatCloudTime = (iso: string) => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '刚刚'
+  const pad = (n: number) => n.toString().padStart(2, '0')
+  return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+const handleCloudLoginSuccess = () => {
+  showSuccess('登录成功，可以上传或恢复云端数据了')
+}
+
+const handleCloudUpload = async () => {
+  try {
+    await cloudStore.uploadCurrentData()
+    showSuccess('已上传到云端')
+  } catch (err) {
+    console.error('[云同步] 上传失败:', (err as Error).message)
+    showError((err as Error).message || '上传到云端失败')
+  }
+}
+
+const handleCloudRestore = async () => {
+  cloudStore.restoring = true
+  try {
+    const record = await cloudStore.loadLatestFromCloud()
+    if (!record) {
+      showError('云端暂无备份数据')
       return
     }
-
-    const result = await cloudSync.uploadDataToCloud(authStore.user.id, backupData)
-    if (result.success) {
-      authStore.setLastSyncTime(Date.now())
-      authStore.setHasCloudData(true)
-      lastSyncTime.value = Date.now()
-      showSuccess('云端备份成功！')
-    } else {
-      showError('上传失败: ' + result.error)
-    }
+    pendingCloudBackup.value = record
   } catch (err) {
-    console.error('上传失败:', err)
-    showError('上传失败')
+    console.error('[云同步] 读取云端数据失败:', (err as Error).message)
+    showError((err as Error).message || '读取云端数据失败')
   } finally {
-    syncLoading.value = false
+    cloudStore.restoring = false
   }
 }
 
-const forceUpload = async () => {
-  if (!authStore.user || !pendingUploadData.value) return
+const confirmCloudRestore = () => {
+  if (!pendingCloudBackup.value) return
+  cloudStore.applyCloudBackup(pendingCloudBackup.value.data)
+  pendingCloudBackup.value = null
+  showSuccess('数据已从云端恢复')
+}
 
-  showConflictModal.value = false
-  syncLoading.value = true
-
+const handleCloudSignOut = async () => {
   try {
-    const result = await cloudSync.uploadDataToCloud(authStore.user.id, pendingUploadData.value)
-    if (result.success) {
-      authStore.setLastSyncTime(Date.now())
-      authStore.setHasCloudData(true)
-      lastSyncTime.value = Date.now()
-      showSuccess('云端备份成功！')
-    } else {
-      showError('上传失败: ' + result.error)
-    }
+    await cloudStore.signOut()
+    showSuccess('已退出登录')
   } catch (err) {
-    console.error('强制上传失败:', err)
-    showError('上传失败')
-  } finally {
-    syncLoading.value = false
-    pendingUploadData.value = null
+    console.error('[云同步] 退出登录失败:', (err as Error).message)
+    showError('退出登录失败，请重试')
   }
 }
-
-const handleDownload = async () => {
-  if (!authStore.user) return
-
-  syncLoading.value = true
-  try {
-    const result = await cloudSync.downloadDataFromCloud(authStore.user.id)
-    if (result.success && result.data) {
-      pendingUploadData.value = result.data
-      showRestoreConfirmModal.value = true
-    } else {
-      showError('下载失败: ' + result.error)
-    }
-  } catch (err) {
-    console.error('从云端恢复失败:', err)
-    showError('从云端恢复失败')
-  } finally {
-    syncLoading.value = false
-  }
-}
-
-const confirmRestore = async () => {
-  if (!pendingUploadData.value) return
-
-  showRestoreConfirmModal.value = false
-  syncLoading.value = true
-
-  try {
-    const { tasks, urgeLogs, checkInRecords, dumpOptions, nians } = pendingUploadData.value
-
-      store.tasks = tasks
-      store.urgeLogs = urgeLogs
-      store.checkInRecords = checkInRecords
-      if (dumpOptions) {
-        store.dumpOptions = dumpOptions
-      }
-      if (nians) {
-        store.nians = nians
-      }
-
-    // 更新同步时间
-    authStore.setLastSyncTime(Date.now())
-    lastSyncTime.value = Date.now()
-
-    // 显示成功通知
-    showSuccess('数据恢复成功！')
-  } catch (err) {
-    console.error('恢复数据失败:', err)
-    showError('恢复失败')
-  } finally {
-    syncLoading.value = false
-    pendingUploadData.value = null
-  }
-}
-
-const handleSignOut = async () => {
-  try {
-    syncLoading.value = true
-    const result = await authStore.signOut()
-    if (result.success) {
-      // 退出登录成功后重置相关状态
-      showSuccess('已退出登录')
-      // 重置本地状态变量
-      lastSyncTime.value = null
-    } else {
-      showError('退出登录失败: ' + result.error)
-    }
-  } catch (err) {
-    console.error('退出登录异常:', err)
-    showError('退出登录失败')
-  } finally {
-    syncLoading.value = false
-  }
-}
-
-onMounted(async () => {
-  await authStore.initAuth()
-
-  if (authStore.user) {
-    try {
-      syncLoading.value = true
-      const backup = await cloudSync.getUserBackup(authStore.user.id)
-      authStore.setHasCloudData(!!backup)
-      if (backup?.updated_at) {
-        lastSyncTime.value = new Date(backup.updated_at).getTime()
-      }
-    } catch (err) {
-      console.error('初始化云端数据状态失败:', err)
-    } finally {
-      syncLoading.value = false
-    }
-  }
-})
 </script>

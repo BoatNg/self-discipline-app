@@ -96,49 +96,16 @@ export interface AppState {
   currentInterventionStartTime: number | null
 }
 
-// 云端同步相关类型
-export interface CloudBackupData {
+// 本地备份文件格式
+export interface BackupFile {
+  version: number
+  exportedAt: number
   tasks: Task[]
   urgeLogs: UrgeLog[]
   checkInRecords: CheckInRecord[]
+  dumpOptions?: DumpOption[]
   nians?: Nian[]
-  lastSyncAt?: number
 }
-
-export interface UserBackup {
-  id: string
-  user_id: string
-  data: CloudBackupData
-  updated_at: string
-  created_at: string
-}
-
-export interface SyncConflictInfo {
-  hasConflict: boolean
-  remoteUpdatedAt?: Date
-  localLastSyncTime?: Date | null
-}
-
-// 认证相关类型
-export interface AuthUser {
-  id: string
-  email?: string
-}
-
-export interface AuthSuccessResult {
-  success: true
-  user: AuthUser | null
-  needsEmailVerification?: boolean
-  emailConfirmed?: boolean
-}
-
-export interface AuthErrorResult {
-  success: false
-  error: string
-  user?: undefined
-}
-
-export type AuthResult = AuthSuccessResult | AuthErrorResult
 
 export interface DumpOption {
   id: string

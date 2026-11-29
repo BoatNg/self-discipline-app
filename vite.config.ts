@@ -8,8 +8,8 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 
 export default defineConfig({
   server: {
-    port: 13348,        // 指定端口
-    strictPort: true,  // 如果端口被占用，直接报错（不自动换端口）
+    port: 13348, // 指定端口
+    strictPort: true, // 如果端口被占用，直接报错（不自动换端口）
     host: '0.0.0.0', // 可选，默认是 localhost
     cors: true, // 开启 CORS，允许跨域请求
     https: true
@@ -127,22 +127,10 @@ export default defineConfig({
                 maxAgeSeconds: 60 * 60 * 24 * 30 // 30天
               }
             }
-          },
-          {
-            urlPattern: /^http:\/\/localhost:.*/,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'dev-api-cache',
-              networkTimeoutSeconds: 3,
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 60 * 60 // 1小时
-              }
-            }
           }
         ]
       }
-    }),
+    })
     // vueDevTools(),
     // VueMcp()
   ],

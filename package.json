@@ -16,7 +16,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.90.1",
+    "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4-dev.71e5d1e.202611161655",
     "@tiptap/extension-character-count": "^3.23.4",
     "@tiptap/extension-placeholder": "^3.23.4",
     "@tiptap/starter-kit": "^3.23.4",
