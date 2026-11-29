@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { CloudSession, CloudUser, OtpChallenge } from '@tencent-ai/workbuddy-cloud-sdk'
+import type { CloudSession, CloudUser } from '@tencent-ai/workbuddy-cloud-sdk'
 import { cloud, toFriendlyMessage } from '@/utils/cloud'
 import {
   fetchCloudBackupSummary,
@@ -18,14 +18,6 @@ export interface CloudUserInfo {
   avatarUrl?: string
 }
 
-interface PendingOtp {
-  phone: string
-  verificationId: string
-  isExistingUser: boolean
-}
-
-const PHONE_PATTERN = /^1\d{10}$/
-
 function mapUser(user: CloudUser | null | undefined): CloudUserInfo | null {
   if (!user) return null
   return {
@@ -40,6 +32,8 @@ function mapUser(user: CloudUser | null | undefined): CloudUserInfo | null {
 /**
  * 云同步状态：登录态 + 云端备份信息。
  * 不做持久化 —— 会话由 SDK 自己保管，云端信息每次启动重新拉取。
+ *
+ * 登录方式只有一种：WorkBuddy 账号（OAuth 整页跳转，回调在 main.ts 启动时处理）。
  */
 export const useCloudStore = defineStore('cloud', () => {
   const user = ref<CloudUserInfo | null>(null)
@@ -52,9 +46,6 @@ export const useCloudStore = defineStore('cloud', () => {
   const latestBackup = ref<CloudBackupMeta | null>(null)
   const backupCount = ref(0)
   const summaryLoaded = ref(false)
-
-  const pendingOtp = ref<PendingOtp | null>(null)
-  const codeSentTo = ref<string | null>(null)
 
   const isSignedIn = computed(() => !!user.value)
   const displayName = computed(() => {
@@ -73,8 +64,6 @@ export const useCloudStore = defineStore('cloud', () => {
       latestBackup.value = null
       backupCount.value = 0
       summaryLoaded.value = false
-      pendingOtp.value = null
-      codeSentTo.value = null
     }
   }
 
@@ -111,7 +100,10 @@ export const useCloudStore = defineStore('cloud', () => {
     else summaryLoaded.value = true
   }
 
-  /** WorkBuddy 账号登录：同一标签页跳转，回调由应用启动时统一处理 */
+  /**
+   * WorkBuddy 账号登录：整页跳转到 WorkBuddy 授权页，
+   * 授权完成后带 code 回到首页，由 main.ts 的 handleAuthRedirect 换取会话。
+   */
   async function signInWithWorkBuddy() {
     authError.value = null
     signingIn.value = true
@@ -129,58 +121,7 @@ export const useCloudStore = defineStore('cloud', () => {
     } catch (err) {
       authError.value = (err as Error).message
       signingIn.value = false
-    }
-  }
-
-  /** 发送手机验证码：只发码，不验码 */
-  async function sendLoginCode(phone: string): Promise<OtpChallenge> {
-    authError.value = null
-    const value = phone.trim()
-    if (!PHONE_PATTERN.test(value)) {
-      throw new Error('请输入正确的 11 位手机号')
-    }
-
-    const { data, error } = await cloud.auth.sendOtp({ phone: value })
-    if (error || !data) throw new Error(toFriendlyMessage(error, '验证码发送失败，请稍后重试'))
-
-    pendingOtp.value = {
-      phone: value,
-      verificationId: data.verificationId,
-      isExistingUser: data.isExistingUser
-    }
-    codeSentTo.value = value
-    return data
-  }
-
-  /** 用已发送的验证码完成登录（新用户自动注册，无需密码） */
-  async function verifyLoginCode(phone: string, code: string) {
-    authError.value = null
-    const pending = pendingOtp.value
-    const value = phone.trim()
-
-    if (!pending || pending.phone !== value) {
-      throw new Error('请先获取该手机号的验证码')
-    }
-    if (!code.trim()) {
-      throw new Error('请输入验证码')
-    }
-
-    signingIn.value = true
-    try {
-      const { data, error } = await cloud.auth.verifyOtp({
-        phone: pending.phone,
-        verificationId: pending.verificationId,
-        isExistingUser: pending.isExistingUser,
-        token: code.trim()
-      })
-      if (error || !data) throw new Error(toFriendlyMessage(error, '验证码校验失败，请重试'))
-
-      pendingOtp.value = null
-      codeSentTo.value = null
-      applySession(data as CloudSession)
-      await refreshCloudSummary()
-    } finally {
-      signingIn.value = false
+      throw err
     }
   }
 
@@ -253,12 +194,9 @@ export const useCloudStore = defineStore('cloud', () => {
     latestBackup,
     backupCount,
     summaryLoaded,
-    codeSentTo,
     init,
     refreshCloudSummary,
     signInWithWorkBuddy,
-    sendLoginCode,
-    verifyLoginCode,
     signOut,
     uploadCurrentData,
     loadLatestFromCloud,

@@ -86,7 +86,7 @@ npm run test:coverage  # vitest run --coverage
 | `src/utils/localBackup.ts` | Local JSON backup: build / download / validate / read backup files |
 | `src/utils/cloudBackup.ts` | Cloud snapshot upload / latest / summary / delete (`app_backups`) |
 | `src/stores/useCloudStore.ts` | Cloud login state + upload/restore orchestration |
-| `src/components/CloudLoginModal.vue` | Phone-OTP + WorkBuddy account login UI |
+| `src/components/CloudLoginModal.vue` | WorkBuddy account login UI (the only sign-in method) |
 | `src/config/cloud.ts` | Cloud `publicConfig` (endpoint / relay / publishableKey) |
 | `src/utils/streakCalculator.ts` | Calendar data, streak, task-day-status logic |
 

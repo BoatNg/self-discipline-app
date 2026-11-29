@@ -156,9 +156,9 @@
         <p class="text-sm text-calm-500 mb-4">
           登录后可以把任务、打卡记录和念备份到云端，换手机或换浏览器时一键恢复。
         </p>
-        <button @click="showCloudLogin = true" class="btn-primary w-full">登录 / 注册</button>
+        <button @click="showCloudLogin = true" class="btn-primary w-full">登录云同步</button>
         <p class="text-xs text-calm-400 mt-3">
-          支持手机号验证码登录，也可以使用 WorkBuddy 账号登录。
+          使用 WorkBuddy 账号登录，无需注册，登录后即可上传或恢复云端数据。
         </p>
       </template>
 
@@ -344,11 +344,7 @@
     <DumpOptionsManager :is-open="showDumpManager" @close="showDumpManager = false" />
 
     <!-- 云端同步登录弹窗 -->
-    <CloudLoginModal
-      :is-open="showCloudLogin"
-      @close="showCloudLogin = false"
-      @success="handleCloudLoginSuccess"
-    />
+    <CloudLoginModal :is-open="showCloudLogin" @close="showCloudLogin = false" />
 
     <!-- 云端数据恢复确认 -->
     <div
@@ -556,10 +552,6 @@ const formatCloudTime = (iso: string) => {
   if (Number.isNaN(date.getTime())) return '刚刚'
   const pad = (n: number) => n.toString().padStart(2, '0')
   return `${date.getMonth() + 1}/${date.getDate()} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-const handleCloudLoginSuccess = () => {
-  showSuccess('登录成功，可以上传或恢复云端数据了')
 }
 
 const handleCloudUpload = async () => {

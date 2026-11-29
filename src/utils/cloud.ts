@@ -21,7 +21,7 @@ interface ErrorLike {
 
 /**
  * 把 SDK 的英文错误转成用户能看懂的中文提示。
- * 只输出可读信息，不打印 token / 手机号等敏感内容。
+ * 只输出可读信息，不打印 token 等敏感内容。
  */
 export function toFriendlyMessage(error: ErrorLike | null | undefined, fallback: string): string {
   if (!error) return fallback
