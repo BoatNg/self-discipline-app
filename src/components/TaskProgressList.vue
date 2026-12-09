@@ -1,91 +1,101 @@
 <template>
   <div class="task-progress-list">
-    <!-- 标题 -->
-    <div class="mb-6">
-      <h2 class="text-xl font-bold text-calm-800 mb-2">任务连续进度</h2>
-      <p class="text-calm-500 text-sm">展示当前正在坚持的任务及其连续天数</p>
+    <div class="mb-3 flex items-baseline justify-between">
+      <h2 class="section-title">连续进度</h2>
     </div>
 
-    <!-- 进度列表 -->
-    <div v-if="taskProgresses.length === 0" class="card text-center py-12">
-      <div class="text-6xl mb-4">📊</div>
-      <p class="text-calm-500">还没有活跃的任务</p>
-      <p class="text-calm-400 text-sm mt-2">创建任务并开始坚持吧</p>
+    <div
+      v-if="taskProgresses.length === 0"
+      class="rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-5 py-10 text-center"
+    >
+      <p class="text-[14px] text-calm-600">还没有活跃的任务</p>
     </div>
 
-    <div v-else class="space-y-3">
-      <div
+    <ul v-else class="space-y-3">
+      <li
         v-for="progress in taskProgresses"
         :key="progress.taskId"
-        class="card hover:bg-calm-50/50 transition-colors cursor-pointer"
+        class="card card-hover cursor-pointer p-4"
         @click="$emit('task-click', progress.taskId)"
       >
-        <div class="flex items-center justify-between">
-          <!-- 任务信息 -->
-          <div class="flex items-center flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex min-w-0 flex-1 items-center gap-3">
             <!-- 任务类型图标 -->
-            <div
-              :class="{
-                'bg-purple-100 text-purple-800': progress.taskType === 'DONT_WANT',
-                'bg-calm-100 text-calm-600': progress.taskType === 'DO_WANT'
-              }"
-              class="w-10 h-10 rounded-full flex items-center justify-center mr-3 flex-shrink-0"
+            <span
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+              :class="
+                progress.taskType === 'DONT_WANT'
+                  ? 'bg-clay-50 text-clay-500'
+                  : 'bg-primary-50 text-primary-600'
+              "
             >
-              <span class="text-lg">
-                {{ progress.taskType === 'DONT_WANT' ? '🚫' : '💪' }}
-              </span>
-            </div>
+              <svg
+                v-if="progress.taskType === 'DONT_WANT'"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M5.6 5.6l12.8 12.8" />
+              </svg>
+              <svg
+                v-else
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="m8 12 3 3 5-6" />
+              </svg>
+            </span>
 
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center mb-1">
-                <div class="font-medium text-calm-800 truncate" :title="progress.taskName">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <p class="truncate text-[15px] font-medium text-calm-900" :title="progress.taskName">
                   {{ progress.taskName }}
-                </div>
+                </p>
                 <span
-                  :class="{
-                    'bg-purple-100 text-purple-800': progress.taskType === 'DONT_WANT',
-                    'bg-calm-100 text-calm-600': progress.taskType === 'DO_WANT'
-                  }"
-                  class="text-xs px-2 py-0.5 rounded-full ml-2 flex-shrink-0"
+                  class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  :class="
+                    progress.taskType === 'DONT_WANT'
+                      ? 'bg-clay-50 text-clay-600'
+                      : 'bg-primary-50 text-primary-700'
+                  "
                 >
                   {{ getTaskTypeLabel(progress.taskType) }}
                 </span>
               </div>
-              <div class="text-sm text-calm-500">持续坚持中...</div>
             </div>
           </div>
 
-          <!-- 连续天数 -->
-          <div class="ml-4 flex-shrink-0">
-            <div
-              :class="getStreakBadgeClass(progress.streakDays)"
-              class="px-4 py-2 rounded-lg text-center min-w-[70px]"
-            >
-              <div class="text-2xl font-bold">
-                {{ progress.streakDays }}
-              </div>
-              <div class="text-xs opacity-80">天</div>
-            </div>
+          <div class="shrink-0 text-right">
+            <p class="text-[22px] font-semibold leading-none tabular-nums" :class="getStreakNumberClass(progress.streakDays)">
+              {{ progress.streakDays }}
+            </p>
+            <p class="mt-1 text-[11px] text-calm-400">天</p>
           </div>
         </div>
 
-        <!-- 进度条 -->
-        <div class="mt-4">
-          <div class="flex justify-between text-xs text-calm-500 mb-1">
-            <span>连续坚持</span>
-            <span>{{ getStreakEncouragement(progress.streakDays) }}</span>
-          </div>
-          <div class="h-1.5 bg-calm-100 rounded-full overflow-hidden">
-            <div
-              :class="getProgressBarClass(progress.streakDays)"
-              :style="{ width: getProgressWidth(progress.streakDays) }"
-              class="h-full rounded-full transition-all duration-500"
-            ></div>
-          </div>
+        <div class="mt-3 h-1 overflow-hidden rounded-full bg-calm-100">
+          <div
+            class="h-full rounded-full transition-all duration-500"
+            :class="getProgressBarClass(progress.streakDays)"
+            :style="{ width: getProgressWidth(progress.streakDays) }"
+          ></div>
         </div>
-      </div>
-    </div>
-
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -106,71 +116,27 @@ const getTaskTypeLabel = (type: string) => {
   return type === 'DONT_WANT' ? '克' : '修'
 }
 
-const getStreakBadgeClass = (streakDays: number) => {
-  if (streakDays >= 30) {
-    return 'bg-gradient-to-br from-clay-50 to-clay-100 text-clay-600 border border-clay-200'
-  } else if (streakDays >= 7) {
-    return 'bg-gradient-to-br from-primary-50 to-primary-100 text-primary-900 border border-primary-200'
-  } else if (streakDays >= 3) {
-    return 'bg-gradient-to-br from-calm-100 to-calm-100 text-calm-600 border border-calm-200'
-  } else {
-    return 'bg-gradient-to-br from-calm-50 to-calm-100 text-calm-800 border border-calm-200'
-  }
+const getStreakNumberClass = (streakDays: number) => {
+  if (streakDays >= 30) return 'text-clay-600'
+  if (streakDays >= 7) return 'text-primary-700'
+  return 'text-calm-900'
 }
 
 const getProgressBarClass = (streakDays: number) => {
-  if (streakDays >= 30) {
-    return 'bg-gradient-to-r from-clay-400 to-clay-500'
-  } else if (streakDays >= 7) {
-    return 'bg-gradient-to-r from-primary-400 to-primary-600'
-  } else if (streakDays >= 3) {
-    return 'bg-gradient-to-r from-calm-400 to-calm-500'
-  } else {
-    return 'bg-gradient-to-r from-calm-400 to-calm-500'
-  }
+  if (streakDays >= 30) return 'bg-clay-500'
+  if (streakDays >= 7) return 'bg-primary-500'
+  return 'bg-calm-400'
 }
 
 const getProgressWidth = (streakDays: number) => {
-  // 根据连续天数计算进度条宽度
-  const maxDays = 100 // 最大参考值
-  const percentage = Math.min((streakDays / maxDays) * 100, 100)
+  // 30 天算满格
+  const percentage = Math.min((streakDays / 30) * 100, 100)
   return `${percentage}%`
-}
-
-const getStreakEncouragement = (streakDays: number) => {
-  if (streakDays === 0) {
-    return '刚开始，加油！'
-  } else if (streakDays < 3) {
-    return '很棒的开始！'
-  } else if (streakDays < 7) {
-    return '坚持得不错！'
-  } else if (streakDays < 30) {
-    return '太厉害了！'
-  } else {
-    return '惊人的坚持！'
-  }
 }
 </script>
 
 <style scoped>
 .card {
   @apply bg-white rounded-xl p-4 border border-calm-200;
-}
-
-/* 进度条动画 */
-@keyframes progress-pulse {
-  0% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.8;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-.hover\:bg-calm-50\/50:hover .progress-bar {
-  animation: progress-pulse 1.5s ease-in-out infinite;
 }
 </style>
