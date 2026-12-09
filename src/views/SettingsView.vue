@@ -252,10 +252,21 @@
     <div class="card">
       <h3 class="mb-3 font-medium text-calm-800">关于</h3>
       <div class="space-y-1 text-[13px] text-calm-500">
-        <p>版本 1.4.0</p>
+        <p>版本 {{ appVersion }}</p>
         <p v-if="CLOUD_ENABLED">数据存在本机，登录后可同步到云端。</p>
         <p v-else>数据只存在本机浏览器。</p>
         <p class="pt-2 text-[12px] text-calm-400">一念 · 冲动管理</p>
+      </div>
+
+      <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-calm-200 pt-4">
+        <button
+          @click="checkForUpdate"
+          :disabled="updateBusy"
+          class="btn-secondary min-h-[40px] px-4 py-2 text-[13px]"
+        >
+          {{ updateLabel }}
+        </button>
+        <span v-if="updateHint" class="text-[12px] text-calm-400">{{ updateHint }}</span>
       </div>
     </div>
 
@@ -369,6 +380,7 @@ import { useUrgeStore } from '@/stores/useUrgeStore'
 import { CLOUD_ENABLED } from '@/config/features'
 import { useCloudStore } from '@/stores/useCloudStore'
 import { useNotification } from '@/composables/useNotification'
+import { useAppUpdate } from '@/composables/useAppUpdate'
 import NotificationContainer from '@/components/NotificationContainer.vue'
 import DumpOptionsManager from '@/components/DumpOptionsManager.vue'
 import CloudLoginModal from '@/components/CloudLoginModal.vue'
@@ -380,6 +392,8 @@ const router = useRouter()
 const store = useUrgeStore()
 const cloudStore = useCloudStore()
 const { notifications, showSuccess, showError, removeNotification } = useNotification()
+const { label: updateLabel, hint: updateHint, busy: updateBusy, checkForUpdate } = useAppUpdate()
+const appVersion = __APP_VERSION__
 
 const showConfirmClear = ref(false)
 const showDumpManager = ref(false)

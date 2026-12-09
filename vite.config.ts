@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { readFileSync } from 'node:fs'
 import { VitePWA } from 'vite-plugin-pwa'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
@@ -12,7 +13,14 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
  */
 const isDeployEnv = process.env.VITE_DEPLOY === '1'
 
+const pkg = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf-8')
+) as { version: string }
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version)
+  },
   server: {
     // 本地开发固定 13348（预览面板也按这个端口访问）
     port: isDeployEnv ? Number(process.env.PORT) || 3000 : 13348,
