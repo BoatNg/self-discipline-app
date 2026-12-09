@@ -2,19 +2,19 @@
   <div class="nian-editor">
     <div
       v-if="showToolbar"
-      class="flex items-center gap-1 p-2 border-b border-calm-200 bg-white rounded-t-xl flex-wrap"
+      class="flex items-center gap-1 border-b border-calm-200 bg-white p-2 flex-wrap"
     >
       <button
         @click="toggleBold"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 font-bold text-sm"
-        :class="{ 'bg-calm-200': editor?.isActive('bold') }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('bold') }"
       >
         B
       </button>
       <button
         @click="toggleItalic"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 italic text-sm"
-        :class="{ 'bg-calm-200': editor?.isActive('italic') }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('italic') }"
       >
         I
       </button>
@@ -22,21 +22,21 @@
       <button
         @click="toggleBulletList"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-sm"
-        :class="{ 'bg-calm-200': editor?.isActive('bulletList') }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('bulletList') }"
       >
         •
       </button>
       <button
         @click="toggleOrderedList"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-sm"
-        :class="{ 'bg-calm-200': editor?.isActive('orderedList') }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('orderedList') }"
       >
         1.
       </button>
       <button
         @click="toggleBlockquote"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-sm"
-        :class="{ 'bg-calm-200': editor?.isActive('blockquote') }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('blockquote') }"
       >
         ❝
       </button>
@@ -44,21 +44,21 @@
       <button
         @click="toggleHeading(1)"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-xs font-bold"
-        :class="{ 'bg-calm-200': editor?.isActive('heading', { level: 1 }) }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('heading', { level: 1 }) }"
       >
         H1
       </button>
       <button
         @click="toggleHeading(2)"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-xs font-bold"
-        :class="{ 'bg-calm-200': editor?.isActive('heading', { level: 2 }) }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('heading', { level: 2 }) }"
       >
         H2
       </button>
       <button
         @click="toggleHeading(3)"
         class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-xs font-bold"
-        :class="{ 'bg-calm-200': editor?.isActive('heading', { level: 3 }) }"
+        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('heading', { level: 3 }) }"
       >
         H3
       </button>
@@ -67,19 +67,19 @@
     </div>
     <editor-content
       :editor="editor"
-      class="prose prose-sm max-w-none p-4 min-h-[200px] focus:outline-none"
+      class="prose prose-sm max-w-none p-5 min-h-[220px] focus:outline-none"
       :class="{ 'rounded-xl border border-calm-200': !showToolbar }"
     />
     <div
       v-if="showFooter"
-      class="flex items-center gap-2 p-3 border-t border-calm-200 bg-calm-50 rounded-b-xl"
+      class="flex items-center gap-2 border-t border-calm-200 bg-white p-3"
     >
       <div class="flex items-center gap-1 flex-1">
         <input
           v-model="tagInput"
           @keydown.enter.prevent="addTag"
           placeholder="添加标签..."
-          class="px-3 py-1.5 rounded-lg border border-calm-200 text-sm w-32 focus:outline-none focus:border-primary-400"
+          class="w-36 rounded-full border border-calm-300 px-3 py-2 text-[13px] focus:outline-none focus:border-primary-500"
         />
         <button
           v-if="tagInput"
@@ -101,7 +101,7 @@
           :key="m.value"
           @click="selectedMood = m.value"
           class="w-9 h-9 flex items-center justify-center rounded-full transition-all leading-none"
-          :class="selectedMood === m.value ? 'bg-calm-200 ring-2 ring-calm-400 scale-110' : 'hover:bg-calm-100'"
+          :class="selectedMood === m.value ? 'bg-primary-50 ring-1 ring-primary-300' : 'hover:bg-calm-100'"
           :title="m.label"
         >
           <span class="text-lg leading-none">{{ m.icon }}</span>
@@ -135,8 +135,13 @@ const emit = defineEmits<{
 }>()
 
 const selectedMood = ref<NianMood>(props.mood || 'neutral')
-const localTags = ref<string[]>(props.tags || [])
+const localTags = ref<string[]>(props.tags ? [...props.tags] : [])
 const tagInput = ref('')
+
+// 双向绑定回环保护：父组件同步过来的值不要再 emit 回去，
+// 否则「父级换数组 → 子级复制 → emit → 父级再换数组」会无限循环把页面卡死。
+let syncingFromParent = false
+let applyingExternalContent = false
 
 const moodOptions = [
   { value: 'calm' as NianMood, label: '平静', icon: '😌' },
@@ -147,8 +152,20 @@ const moodOptions = [
   { value: 'angry' as NianMood, label: '生气', icon: '😤' }
 ]
 
-watch(selectedMood, (v) => emit('update:mood', v))
-watch(localTags, (v) => emit('update:tags', v), { deep: true })
+watch(selectedMood, (v) => {
+  if (v !== props.mood) emit('update:mood', v)
+})
+
+watch(
+  localTags,
+  (v) => {
+    if (syncingFromParent) return
+    const parent = props.tags || []
+    if (v.length === parent.length && v.every((t, i) => t === parent[i])) return
+    emit('update:tags', [...v])
+  },
+  { deep: true }
+)
 
 const editor = useEditor({
   content: props.modelValue || '',
@@ -162,6 +179,7 @@ const editor = useEditor({
     })
   ],
   onUpdate: ({ editor }) => {
+    if (applyingExternalContent) return
     emit('update:modelValue', editor.getHTML())
   }
 })
@@ -170,7 +188,12 @@ watch(
   () => props.modelValue,
   (val) => {
     if (editor.value && val !== editor.value.getHTML()) {
-      editor.value.commands.setContent(val || '')
+      applyingExternalContent = true
+      try {
+        editor.value.commands.setContent(val || '')
+      } finally {
+        applyingExternalContent = false
+      }
     }
   }
 )
@@ -178,7 +201,15 @@ watch(
 watch(
   () => props.tags,
   (val) => {
-    if (val) localTags.value = [...val]
+    if (!val || syncingFromParent) return
+    const current = localTags.value
+    if (val.length === current.length && val.every((t, i) => t === current[i])) return
+    syncingFromParent = true
+    try {
+      localTags.value = [...val]
+    } finally {
+      syncingFromParent = false
+    }
   },
   { deep: true }
 )
@@ -186,7 +217,7 @@ watch(
 watch(
   () => props.mood,
   (val) => {
-    if (val) selectedMood.value = val
+    if (val && val !== selectedMood.value) selectedMood.value = val
   }
 )
 
@@ -225,9 +256,9 @@ onBeforeUnmount(() => {
 .nian-editor :deep(.ProseMirror) {
   outline: none;
   min-height: 200px;
-  line-height: 1.8;
-  font-size: 0.95rem;
-  color: #334155;
+  line-height: 1.85;
+  font-size: 16px;
+  color: #403f3a;
 }
 
 .nian-editor :deep(.ProseMirror p) {

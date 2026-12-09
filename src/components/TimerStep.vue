@@ -1,40 +1,39 @@
 <template>
   <div class="flex flex-col items-center  min-h-[calc(100vh-160px)]">
     <div class="mb-8 text-center">
-      <h2 class="text-2xl font-medium text-calm-800 mb-4">我们一起等 3 分钟</h2>
-      <p class="text-calm-600">什么都不用做，看着时间过去就好</p>
+      <p class="eyebrow">等待</p>
+      <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">我们一起等 3 分钟</h2>
+      <p class="mt-1 text-[13px] text-calm-500">什么都不用做，看着时间过去就好</p>
     </div>
 
     <!-- 倒计时圆圈 -->
-    <div class="relative mb-8">
-      <div class="w-64 h-64 rounded-full border-8 border-calm-200 flex items-center justify-center">
-        <div class="text-center">
-          <div class="text-5xl font-bold text-calm-800">{{ formattedTime }}</div>
-          <div class="text-calm-500 mt-2">剩余时间</div>
-        </div>
-      </div>
-
-      <!-- 进度环 -->
-      <svg class="absolute inset-0 w-64 h-64 -rotate-90">
-        <circle cx="128" cy="128" r="120" fill="none" stroke="#dcfce7" stroke-width="8" />
+    <div class="relative mb-8 h-60 w-60">
+      <svg class="absolute inset-0 h-60 w-60 -rotate-90" viewBox="0 0 240 240" aria-hidden="true">
+        <circle cx="120" cy="120" r="112" fill="none" stroke="#e3f2ec" stroke-width="10" />
         <circle
-          cx="128"
-          cy="128"
-          r="120"
+          cx="120"
+          cy="120"
+          r="112"
           fill="none"
-          stroke="#4ade80"
-          stroke-width="8"
+          stroke="#2f8f73"
+          stroke-width="10"
           :stroke-dasharray="circumference"
           :stroke-dashoffset="progressOffset"
-          stroke-linecap="round"
+          stroke-linecap="butt"
         />
       </svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center">
+        <div class="text-[44px] font-semibold tracking-tight text-calm-900 tabular-nums">
+          {{ formattedTime }}
+        </div>
+        <div class="mt-1 text-[12px] text-calm-500">剩余时间</div>
+      </div>
     </div>
 
     <!-- 提示文字 -->
-    <div class="mt-8 mb-4 max-w-sm text-center text-calm-500">
-      <p class="mb-2">💭 冲动会像海浪一样过去</p>
-      <p class="text-sm">不需要对抗它，只需要观察它的存在</p>
+    <div class="mt-8 mb-4 max-w-sm text-center">
+      <p class="text-[14px] text-calm-600">冲动会像海浪一样过去</p>
+      <p class="mt-1 text-[12px] leading-relaxed text-calm-400">不需要对抗它，只需要观察它的存在</p>
     </div>
 
     <!-- 跳过按钮（倒计时结束前显示） -->
@@ -72,10 +71,11 @@ const formattedTime = computed(() => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
 })
 
-const circumference = computed(() => 2 * Math.PI * 120)
+const circumference = computed(() => 2 * Math.PI * 112)
 const progressOffset = computed(() => {
-  const progress = elapsedTime.value / totalTime
-  return circumference.value * (1 - progress)
+  // 满环开始，随剩余时间收缩：一眼能看出倒计时在走
+  const elapsedRatio = Math.min(elapsedTime.value / totalTime, 1)
+  return circumference.value * elapsedRatio
 })
 
 const updateElapsedTime = () => {

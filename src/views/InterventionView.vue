@@ -1,64 +1,126 @@
 <template>
-  <div class="flex flex-col min-h-[calc(100vh-60px)] safe-insets">
-    <!-- 退出按钮 -->
+  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-60px)] safe-insets">
     <div class="flex justify-start">
       <button
         @click="cancelIntervention"
-        class="text-calm-500 hover:text-calm-700 transition-colors p-2"
-        style="font-size: 2rem;"
+        aria-label="退出干预"
+        class="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-calm-500 transition-colors hover:bg-calm-100 hover:text-calm-800"
       >
-        ✕
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
       </button>
     </div>
 
-    <!-- 干预选择界面 -->
-    <div v-if="showSelection" class="flex-1 flex flex-col items-center ">
-      <div class="mb-8 text-center">
-        <h2 class="text-2xl font-medium text-calm-800 mb-4">选一个干预方式</h2>
-        <p class="text-calm-600">选择一个你希望尝试的干预方式</p>
+    <div v-if="showSelection" class="flex flex-1 flex-col items-center">
+      <div class="mb-7 text-center">
+        <p class="eyebrow">干预</p>
+        <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">选一个方式停下来</h2>
+        <p class="mt-1.5 text-[13px] text-calm-500">不用想太多，先选一个试试</p>
       </div>
 
-      <!-- 三个干预选项 -->
-      <div class="w-full max-w-md space-y-4 mb-8">
+      <div class="mb-5 w-full max-w-md space-y-2.5">
         <button
           v-for="intervention in interventions"
           :key="intervention.type"
           @click="selectIntervention(intervention.type)"
-          class="w-full p-5 rounded-xl border-2 text-left transition-all duration-200"
-          :class="{
-            'border-primary-500 bg-primary-50 text-primary-800': selectedType === intervention.type,
-            'border-calm-200 bg-white text-calm-800 hover:border-calm-300 hover:bg-calm-50':
-              selectedType !== intervention.type
-          }"
+          class="card card-hover flex w-full items-start gap-4 p-4 text-left"
+          :class="
+            selectedType === intervention.type
+              ? '!border-primary-400 !bg-primary-50'
+              : ''
+          "
         >
-          <div class="flex items-start">
-            <div
-              class="mr-4 w-10 h-10 rounded-full flex items-center justify-center text-lg"
-              :class="{
-                'bg-primary-500 text-white': selectedType === intervention.type,
-                'bg-calm-100 text-calm-600': selectedType !== intervention.type
-              }"
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+            :class="
+              selectedType === intervention.type
+                ? 'bg-primary-600 text-white'
+                : 'bg-calm-100 text-calm-600'
+            "
+          >
+            <svg
+              v-if="intervention.icon === 'clock'"
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
-              {{ intervention.icon }}
-            </div>
-            <div>
-              <div class="text-lg font-medium">{{ intervention.title }}</div>
-              <div class="text-sm text-calm-600 mt-1">{{ intervention.description }}</div>
-            </div>
-          </div>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <svg
+              v-else-if="intervention.icon === 'wind'"
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 8h11a3 3 0 1 0-3-3" />
+              <path d="M3 12h15a3 3 0 1 1-3 3" />
+              <path d="M3 16h7a2.5 2.5 0 1 1-2.5 2.5" />
+            </svg>
+            <svg
+              v-else-if="intervention.icon === 'chat'"
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v9Z" />
+            </svg>
+            <svg
+              v-else
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20.6 13.4 12 22l-9-9V4a1 1 0 0 1 1-1h9l7.6 7.6a2 2 0 0 1 0 2.8Z" />
+              <circle cx="7.5" cy="7.5" r="1.2" />
+            </svg>
+          </span>
+          <span class="min-w-0">
+            <span class="block text-[15px] font-medium text-calm-900">{{ intervention.title }}</span>
+            <span class="mt-0.5 block text-[12px] leading-relaxed text-calm-500">
+              {{ intervention.description }}
+            </span>
+          </span>
         </button>
       </div>
 
-      <!-- 随机选择按钮 -->
-      <button @click="selectRandom" class="intervention-skip-btn mb-8">帮我随机选一个</button>
-
-      <!-- 提示文字 -->
-      <div class="max-w-sm text-center text-calm-500">
-        <p class="text-sm">选择适合你当前状态的干预方式</p>
-      </div>
+      <button @click="selectRandom" class="btn-secondary">帮我随机选一个</button>
     </div>
 
-    <!-- 干预组件容器 -->
     <div v-else class="flex-1">
       <component :is="currentComponent" />
     </div>
@@ -86,25 +148,25 @@ const interventions = ref([
     type: 'TIMER' as InterventionType,
     title: '等待',
     description: '什么都不做，看着时间过去',
-    icon: '⏳'
+    icon: 'clock'
   },
   {
     type: 'BREATHE' as InterventionType,
     title: '呼吸',
     description: '跟着呼吸节奏，平静内心。吐气，准备开始',
-    icon: '🌬️'
+    icon: 'wind'
   },
   {
     type: 'DUMP' as InterventionType,
     title: '倾诉',
     description: '把此刻感受写下来',
-    icon: '💬'
+    icon: 'chat'
   },
   {
     type: 'EMOTION' as InterventionType,
     title: '情绪标定',
     description: '识别并标记此刻的负面情绪',
-    icon: '🎭'
+    icon: 'emotion'
   }
 ])
 

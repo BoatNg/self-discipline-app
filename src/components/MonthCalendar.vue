@@ -1,37 +1,36 @@
 <template>
-  <div class="month-calendar w-full" style="padding: 0.8rem">
+  <div class="month-calendar w-full p-4">
     <!-- 月导航栏 -->
-    <div class="mb-6">
-      <div class="flex items-center justify-between mb-2">
-        <div class="flex items-center gap-2">
+    <div class="mb-5">
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-[17px] font-semibold tracking-tight text-calm-900">{{ monthText }}</div>
+        <div class="flex items-center gap-1.5">
           <button
             @click="$emit('month-change', 'previous')"
-            class="w-8 h-8 flex items-center justify-center rounded-lg bg-calm-100 text-calm-700 hover:bg-calm-200 transition-colors"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-calm-200 bg-white text-calm-600 transition-colors hover:bg-calm-100"
             title="上个月"
+            aria-label="上个月"
           >
-            <span class="text-lg">←</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
           </button>
           <button
             @click="$emit('month-change', 'current')"
-            class="px-3 py-1.5 rounded-lg bg-calm-100 text-calm-700 hover:bg-calm-200 transition-colors text-sm"
+            class="h-9 rounded-full border border-calm-200 bg-white px-3 text-[12px] text-calm-600 transition-colors hover:bg-calm-100"
             title="回到本月"
           >
             本月
           </button>
           <button
             @click="$emit('month-change', 'next')"
-            class="w-8 h-8 flex items-center justify-center rounded-lg bg-calm-100 text-calm-700 hover:bg-calm-200 transition-colors"
+            class="flex h-9 w-9 items-center justify-center rounded-full border border-calm-200 bg-white text-calm-600 transition-colors hover:bg-calm-100"
             title="下个月"
+            aria-label="下个月"
           >
-            <span class="text-lg">→</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
           </button>
         </div>
-        <div class="text-lg font-bold text-calm-800">
-          {{ monthText }}
-        </div>
-        <div class="text-sm text-calm-500">{{ year }}年</div>
       </div>
-      <p class="text-calm-500 text-sm">点击日期查看该天所有任务状态</p>
+      <p class="mt-1.5 text-[12px] text-calm-400">点击日期查看该天所有任务状态</p>
     </div>
 
     <!-- 星期头部 -->
@@ -55,7 +54,7 @@
         @click="$emit('date-click', day.date)"
         :class="[
           getDateCellClass(day),
-          day.isToday ? 'ring-2 ring-calm-500 ring-offset-1' : '',
+          day.isToday ? 'ring-2 ring-primary-600 ring-offset-1' : '',
           day.isCurrentMonth ? 'cursor-pointer hover:shadow-sm transition-shadow' : 'cursor-default'
         ]"
         class="rounded-lg p-2 flex flex-col h-20 overflow-hidden"
@@ -65,16 +64,13 @@
           <div class="flex items-center">
             <div
               :class="{
-                'w-6 h-6 bg-calm-800 text-white': day.isToday,
+                'w-6 h-6 bg-primary-700 text-white': day.isToday,
                 'text-calm-600': day.isCurrentMonth,
-                'text-gray-400': !day.isCurrentMonth
+                'text-calm-400': !day.isCurrentMonth
               }"
               class="rounded-full flex items-center justify-center font-medium text-sm"
             >
               {{ day.dayNumber }}
-            </div>
-            <div v-if="!day.isCurrentMonth" class="text-xs text-gray-400 ml-1">
-              {{ day.month }}月
             </div>
           </div>
         </div>
@@ -99,10 +95,7 @@
           <div v-else class="flex-1"></div>
         </template>
         <template v-else>
-          <!-- 非当月日期提示 -->
-          <div class="flex-1 flex items-center justify-center">
-            <div class="text-xs text-gray-400 italic">非当月</div>
-          </div>
+          <div class="flex-1"></div>
         </template>
       </div>
     </div>
@@ -123,21 +116,21 @@
           </div>
         </div>
         <div class="flex items-center">
-          <div class="w-2.5 h-2.5 rounded-full bg-green-500 mr-2"></div>
+          <div class="w-2.5 h-2.5 rounded-full bg-primary-600 mr-2"></div>
           <div>
             <div class="text-xs text-calm-600">成功</div>
             <div class="text-xs text-calm-400">任务完成</div>
           </div>
         </div>
         <div class="flex items-center">
-          <div class="w-2.5 h-2.5 rounded-full bg-red-500 mr-2"></div>
+          <div class="w-2.5 h-2.5 rounded-full bg-clay-500 mr-2"></div>
           <div>
             <div class="text-xs text-calm-600">失败</div>
             <div class="text-xs text-calm-400">任务未完成</div>
           </div>
         </div>
         <div class="flex items-center">
-          <div class="w-2.5 h-2.5 rounded-full bg-gray-400 mr-2"></div>
+          <div class="w-2.5 h-2.5 rounded-full bg-calm-400 mr-2"></div>
           <div>
             <div class="text-xs text-calm-600">未进行</div>
             <div class="text-xs text-calm-400">今日或未来待完成</div>
@@ -167,11 +160,11 @@ defineEmits<{
 // 获取日期单元格样式类
 const getDateCellClass = (day: any) => {
   if (!day.isCurrentMonth) {
-    return 'opacity-40 bg-gray-50'
+    return 'opacity-40 bg-calm-50'
   }
 
   // 默认状态
-  return 'border border-gray-200 bg-white'
+  return 'border border-calm-200 bg-white'
 }
 
 // 获取状态文本
@@ -192,13 +185,13 @@ const getStatusText = (status: MonthViewTaskStatus) => {
 const getTaskStatusDotClass = (status: MonthViewTaskStatus) => {
   switch (status) {
     case 'SUCCESS':
-      return 'bg-green-500'
+      return 'bg-primary-600'
     case 'FAILURE':
-      return 'bg-red-500'
+      return 'bg-clay-500'
     case 'PENDING':
-      return 'bg-gray-400'
+      return 'bg-calm-400'
     default:
-      return 'bg-gray-300' // 空白状态
+      return 'bg-calm-300' // 空白状态
   }
 }
 </script>

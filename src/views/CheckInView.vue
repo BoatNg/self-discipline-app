@@ -1,35 +1,23 @@
 <template>
-  <div class="flex flex-col items-center justify-center min-h-[calc(100vh-120px)]">
-    <div class="mb-8 text-center">
-      <h2 class="text-2xl font-medium text-calm-800 mb-4">每日打卡</h2>
-      <p class="text-calm-600">{{ task?.name }}</p>
-    </div>
-
+  <div class="animate-page-enter flex flex-col items-center min-h-[calc(100vh-120px)] pt-2">
     <!-- 任务状态信息 -->
-    <div class="w-full max-w-md mb-8">
-      <div class="card mb-4">
-        <div class="flex items-center mb-3">
-          <div
-            class="w-8 h-8 rounded-full flex items-center justify-center mr-3"
-            :class="taskTypeClass"
+    <div class="w-full max-w-md mb-5">
+      <div class="card">
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <h2 class="text-[17px] font-semibold tracking-tight text-calm-900">{{ task?.name }}</h2>
+            <p class="mt-0.5 text-[12px] text-calm-500">{{ formatDateRange }}</p>
+          </div>
+          <span
+            class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
+            :class="statusClass"
           >
-            {{ taskTypeIcon }}
-          </div>
-          <div>
-            <h3 class="font-medium text-calm-800">{{ task?.name }}</h3>
-            <div class="text-xs text-calm-500">{{ formatDateRange }}</div>
-          </div>
-        </div>
-
-        <!-- 状态标签 -->
-        <div class="mb-4">
-          <span class="px-3 py-1 rounded-full text-xs font-medium" :class="statusClass">
             {{ statusText }}
           </span>
         </div>
 
         <!-- 进度信息 -->
-        <div class="space-y-3">
+        <div class="mt-4 space-y-3">
           <div v-if="taskStatus === 'ACTIVE'">
             <div class="flex justify-between text-sm text-calm-600 mb-1">
               <span>今日打卡状态</span>
@@ -37,7 +25,7 @@
             </div>
             <div class="w-full bg-calm-100 rounded-full h-2">
               <div
-                class="bg-green-500 h-2 rounded-full"
+                class="bg-primary-600 h-2 rounded-full"
                 :style="{ width: completionPercentage + '%' }"
               ></div>
             </div>
@@ -62,23 +50,20 @@
     </div>
 
     <!-- 打卡按钮 -->
-    <div v-if="taskStatus === 'ACTIVE'" class="w-full max-w-md mb-8">
+    <div v-if="taskStatus === 'ACTIVE'" class="w-full max-w-md mb-6">
       <button
         @click="handleCheckIn"
         :disabled="hasCheckedInToday || isCheckingIn"
-        class="w-full p-4 rounded-2xl text-center transition-all duration-200"
+        class="btn-primary w-full text-[15px]"
         :class="checkInButtonClass"
       >
-        <div v-if="isCheckingIn" class="flex items-center justify-center">
-          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-white mr-2"></div>
-          <span>打卡中...</span>
-        </div>
-        <div v-else>
-          <div class="text-3xl mb-2">{{ checkInButtonIcon }}</div>
-          <div class="text-lg font-medium mb-1">{{ checkInButtonText }}</div>
-          <div class="text-sm opacity-80">{{ checkInButtonSubtext }}</div>
-        </div>
+        <span
+          v-if="isCheckingIn"
+          class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+        ></span>
+        {{ isCheckingIn ? '打卡中...' : checkInButtonText }}
       </button>
+      <p class="mt-2 text-center text-[12px] text-calm-500">{{ checkInButtonSubtext }}</p>
     </div>
 
     <!-- 历史记录 -->
@@ -95,7 +80,7 @@
               <div
                 class="w-6 h-6 rounded-full flex items-center justify-center mr-2"
                 :class="
-                  record.isCompleted ? 'bg-green-100 text-green-800' : 'bg-calm-100 text-calm-800'
+                  record.isCompleted ? 'bg-primary-100 text-primary-900' : 'bg-calm-100 text-calm-800'
                 "
               >
                 {{ record.isCompleted ? '✓' : '✗' }}
@@ -110,10 +95,7 @@
 
     <!-- 返回按钮 -->
     <div class="w-full max-w-md">
-      <button
-        @click="goBack"
-        class="w-full p-4 rounded-2xl border-2 border-calm-200 bg-white text-calm-800 text-center transition-all duration-200 hover:border-calm-300 hover:bg-calm-50"
-      >
+      <button @click="goBack" class="min-h-[44px] px-1 text-[13px] text-calm-500 hover:text-calm-700">
         返回首页
       </button>
     </div>
@@ -146,16 +128,6 @@ const taskStatus = computed(() => {
 })
 
 // 计算属性：任务类型相关
-const taskTypeIcon = computed(() => {
-  return task.value?.type === 'DO_WANT' ? '💪' : '🚫'
-})
-
-const taskTypeClass = computed(() => {
-  return task.value?.type === 'DO_WANT'
-    ? 'bg-green-100 text-green-800'
-    : 'bg-orange-100 text-orange-800'
-})
-
 // 计算属性：状态相关
 const statusText = computed(() => {
   switch (taskStatus.value) {
@@ -175,13 +147,13 @@ const statusText = computed(() => {
 const statusClass = computed(() => {
   switch (taskStatus.value) {
     case 'ACTIVE':
-      return 'bg-blue-100 text-blue-800'
+      return 'bg-calm-100 text-calm-600'
     case 'EXPIRED':
-      return 'bg-gray-100 text-gray-800'
+      return 'bg-calm-100 text-calm-800'
     case 'COMPLETED':
-      return 'bg-green-100 text-green-800'
+      return 'bg-primary-100 text-primary-900'
     case 'FAILED':
-      return 'bg-red-100 text-red-800'
+      return 'bg-clay-100 text-clay-600'
     default:
       return 'bg-calm-100 text-calm-800'
   }
@@ -266,11 +238,7 @@ const todayCheckInStatusText = computed(() => {
 })
 
 const todayCheckInStatusClass = computed(() => {
-  return hasCheckedInToday.value ? 'text-green-600' : 'text-calm-500'
-})
-
-const checkInButtonIcon = computed(() => {
-  return hasCheckedInToday.value ? '✅' : '📅'
+  return hasCheckedInToday.value ? 'text-primary-700' : 'text-calm-500'
 })
 
 const checkInButtonText = computed(() => {
@@ -283,12 +251,12 @@ const checkInButtonSubtext = computed(() => {
 
 const checkInButtonClass = computed(() => {
   if (hasCheckedInToday.value) {
-    return 'bg-green-100 text-green-800 cursor-not-allowed'
-  } else if (isCheckingIn.value) {
-    return 'bg-blue-500 text-white'
-  } else {
-    return 'bg-green-500 text-white hover:bg-green-600'
+    return '!border !border-primary-200 !bg-primary-50 !text-primary-700 cursor-default'
   }
+  if (isCheckingIn.value) {
+    return '!bg-primary-500'
+  }
+  return ''
 })
 
 // 方法：处理打卡

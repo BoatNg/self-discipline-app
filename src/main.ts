@@ -6,6 +6,7 @@ import persistedstate from 'pinia-plugin-persistedstate'
 
 import App from './App.vue'
 import router from './router'
+import { CLOUD_ENABLED } from './config/features'
 import { handleAuthRedirect } from './utils/authBoot'
 import { rememberShareCode } from './utils/shareCode'
 
@@ -24,11 +25,13 @@ async function bootstrap() {
   rememberShareCode()
 
   let authError: string | null = null
-  try {
-    authError = await handleAuthRedirect()
-  } catch (err) {
-    console.error('[登录回调] 处理失败:', (err as Error).message)
-    authError = '登录回调处理失败，请重新登录'
+  if (CLOUD_ENABLED) {
+    try {
+      authError = await handleAuthRedirect()
+    } catch (err) {
+      console.error('[登录回调] 处理失败:', (err as Error).message)
+      authError = '登录回调处理失败，请重新登录'
+    }
   }
 
   app.mount('#app')

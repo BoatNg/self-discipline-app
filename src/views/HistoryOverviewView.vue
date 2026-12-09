@@ -1,9 +1,10 @@
 <template>
   <div class="history-overview">
     <!-- 页面标题 -->
-    <div class="mb-8">
-      <h1 class="text-2xl font-bold text-calm-800 mb-2">行为与任务进度总览</h1>
-      <p class="text-calm-500">每周视角查看你的坚持轨迹，为每一天的努力鼓掌</p>
+    <div class="mb-6">
+      <p class="eyebrow">记录</p>
+      <h1 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">行为与任务进度</h1>
+      <p class="mt-1 text-[13px] leading-relaxed text-calm-500">每周视角看你的坚持轨迹</p>
     </div>
 
     <!-- 加载状态 -->
@@ -24,25 +25,14 @@
     </div>
 
     <!-- 空状态 -->
-    <div v-else-if="isEmpty" class="card text-center py-16">
-      <div class="text-8xl mb-6">📊</div>
-      <h2 class="text-xl font-bold text-calm-800 mb-3">还没有任务记录</h2>
-        <p class="text-calm-500 mb-6 max-w-md mx-auto">
-          创建"修"或"克"任务，开始你的自律之旅吧
-        </p>
-      <div class="flex justify-center gap-4">
-        <router-link
-          to="/task/create"
-          class="px-6 py-3 bg-calm-800 text-white rounded-lg font-medium hover:bg-calm-900 transition-colors"
-        >
-          创建任务
-        </router-link>
-        <router-link
-          to="/"
-          class="px-6 py-3 bg-calm-100 text-calm-800 rounded-lg font-medium hover:bg-calm-200 transition-colors"
-        >
-          返回首页
-        </router-link>
+    <div v-else-if="isEmpty" class="card px-6 py-14 text-center">
+      <h2 class="text-[17px] font-semibold tracking-tight text-calm-900">还没有任务记录</h2>
+      <p class="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-calm-500">
+        创建「修」或「克」任务，开始记录你的每一天
+      </p>
+      <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+        <router-link to="/task/create" class="btn-primary">创建任务</router-link>
+        <router-link to="/" class="btn-secondary">返回首页</router-link>
       </div>
     </div>
 

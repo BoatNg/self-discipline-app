@@ -1,112 +1,95 @@
 <template>
-  <div class="flex flex-col min-h-[calc(100vh-120px)]">
+  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-120px)]">
     <div class="mb-6">
-      <h2 class="text-xl font-semibold text-calm-800 mb-6">创建新任务</h2>
+      <p class="eyebrow">任务</p>
+      <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">创建新任务</h2>
+    </div>
 
-      <!-- 表单 -->
-      <div class="space-y-6">
-        <!-- 任务名称 -->
-        <div>
-          <label class="block text-sm font-medium text-calm-700 mb-2">任务名称</label>
-          <input
-            v-model="form.name"
-            type="text"
-            placeholder="例如：每天读书30分钟"
-            class="w-full p-3 border border-calm-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300"
-          />
+    <div class="space-y-6">
+      <div>
+        <label for="task-name" class="mb-2 block text-[13px] font-medium text-calm-700">
+          任务名称
+        </label>
+        <input
+          id="task-name"
+          v-model="form.name"
+          type="text"
+          placeholder="例如：每天读书 30 分钟"
+          class="w-full rounded-xl border border-calm-300 bg-white px-4 py-3 text-[15px] text-calm-900 placeholder:text-calm-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+        />
+      </div>
+
+      <div>
+        <p class="mb-2 text-[13px] font-medium text-calm-700">任务类型</p>
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            @click="form.type = 'DO_WANT'"
+            class="min-h-[92px] rounded-xl border p-4 text-left transition-all duration-200 ease-swift"
+            :class="
+              form.type === 'DO_WANT'
+                ? 'border-primary-500 bg-primary-50'
+                : 'border-calm-200 bg-white hover:border-primary-300 hover:bg-primary-50/40'
+            "
+          >
+            <span class="text-[15px] font-semibold text-calm-900">修</span>
+            <span class="mt-1 block text-[12px] leading-relaxed text-calm-500">目标打卡</span>
+          </button>
+          <button
+            @click="form.type = 'DONT_WANT'"
+            class="min-h-[92px] rounded-xl border p-4 text-left transition-all duration-200 ease-swift"
+            :class="
+              form.type === 'DONT_WANT'
+                ? 'border-clay-500 bg-clay-50'
+                : 'border-calm-200 bg-white hover:border-clay-300 hover:bg-clay-50/40'
+            "
+          >
+            <span class="text-[15px] font-semibold text-calm-900">克</span>
+            <span class="mt-1 block text-[12px] leading-relaxed text-calm-500">冲动控制</span>
+          </button>
         </div>
+      </div>
 
-        <!-- 任务类型 -->
-        <div>
-          <label class="block text-sm font-medium text-calm-700 mb-2">任务类型</label>
-          <div class="grid grid-cols-2 gap-3">
-            <button
-              @click="form.type = 'DO_WANT'"
-              :class="{
-                'border-green-500 bg-green-50 text-green-800': form.type === 'DO_WANT',
-                'border-calm-200 bg-white text-calm-800 hover:border-green-300 hover:bg-green-50':
-                  form.type !== 'DO_WANT'
-              }"
-              class="p-4 rounded-xl border-2 text-center transition-all duration-200"
-            >
-              <div class="text-2xl mb-2">💪</div>
-              <div class="font-medium">修</div>
-              <div class="text-xs text-calm-500 mt-1">目标打卡</div>
-            </button>
-
-            <button
-              @click="form.type = 'DONT_WANT'"
-              :class="{
-                'border-orange-500 bg-orange-50 text-orange-800': form.type === 'DONT_WANT',
-                'border-calm-200 bg-white text-calm-800 hover:border-orange-300 hover:bg-orange-50':
-                  form.type !== 'DONT_WANT'
-              }"
-              class="p-4 rounded-xl border-2 text-center transition-all duration-200"
-            >
-              <div class="text-2xl mb-2">🚫</div>
-              <div class="font-medium">克</div>
-              <div class="text-xs text-calm-500 mt-1">冲动控制</div>
-            </button>
+      <div>
+        <p class="mb-2 text-[13px] font-medium text-calm-700">任务周期</p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="start-date" class="mb-1 block text-[12px] text-calm-500">开始日期</label>
+            <input
+              id="start-date"
+              v-model="form.startDate"
+              type="date"
+              class="w-full rounded-xl border border-calm-300 bg-white px-3 py-3 text-[13px] text-calm-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+            />
+          </div>
+          <div>
+            <label for="end-date" class="mb-1 block text-[12px] text-calm-500">结束日期</label>
+            <input
+              id="end-date"
+              v-model="form.endDate"
+              type="date"
+              class="w-full rounded-xl border border-calm-300 bg-white px-3 py-3 text-[13px] text-calm-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+            />
           </div>
         </div>
+        <p class="mt-3 text-[12px] text-calm-500">
+          任务周期：<span class="font-medium text-calm-700">{{ totalDays }}</span> 天
+        </p>
+      </div>
 
-        <!-- 任务周期 -->
-        <div>
-          <label class="block text-sm font-medium text-calm-700 mb-2">任务周期</label>
-          <div class="space-y-4">
-            <!-- 开始日期 -->
-            <div>
-              <label class="block text-xs text-calm-600 mb-1">开始日期</label>
-              <input
-                v-model="form.startDate"
-                type="date"
-                class="w-full p-3 border border-calm-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300"
-              />
-            </div>
-
-            <!-- 结束日期 -->
-            <div>
-              <label class="block text-xs text-calm-600 mb-1">结束日期</label>
-              <input
-                v-model="form.endDate"
-                type="date"
-                class="w-full p-3 border border-calm-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300"
-              />
-            </div>
-
-            <!-- 总天数显示 -->
-            <div class="pt-2">
-              <div class="text-xs text-calm-500">
-                任务周期：<span class="font-medium text-calm-700">{{ totalDays }}</span> 天
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 错误提示 -->
-        <div v-if="errorMessage" class="p-3 bg-red-50 border border-red-200 rounded-lg">
-          <p class="text-sm text-red-800">{{ errorMessage }}</p>
-        </div>
+      <div v-if="errorMessage" class="rounded-xl border border-clay-200 bg-clay-50 p-3">
+        <p class="text-[13px] text-clay-600">{{ errorMessage }}</p>
       </div>
     </div>
 
-    <!-- 按钮区域 -->
-    <div class="mt-auto space-y-3">
+    <div class="mt-auto space-y-3 pt-8">
       <button
         @click="createTask"
         :disabled="!isFormValid || isCreating"
-        class="w-full p-4 rounded-2xl bg-green-500 text-white text-center font-medium transition-all duration-200 hover:bg-green-600 disabled:bg-calm-300 disabled:cursor-not-allowed"
+        class="btn-primary w-full"
       >
-        <span v-if="isCreating">创建中...</span>
-        <span v-else>创建任务</span>
+        {{ isCreating ? '创建中...' : '创建任务' }}
       </button>
-
-      <button
-        @click="cancel"
-        class="w-full p-4 rounded-2xl border-2 border-calm-200 bg-white text-calm-800 text-center transition-all duration-200 hover:border-calm-300 hover:bg-calm-50"
-      >
-        取消
-      </button>
+      <button @click="cancel" class="btn-secondary w-full">取消</button>
     </div>
   </div>
 </template>

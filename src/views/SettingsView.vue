@@ -3,19 +3,21 @@
     <!-- 任务管理 -->
     <div class="mb-8">
       <div class="flex items-center justify-between mb-4">
-        <h2 class="text-xl font-semibold text-calm-800">任务管理</h2>
+        <h2 class="text-[22px] font-semibold tracking-tight text-calm-900">任务管理</h2>
         <button @click="goToTaskCreate" class="btn-primary py-2 px-4 text-sm">添加任务</button>
       </div>
 
-      <div v-if="store.tasks.length === 0" class="text-center py-8 bg-calm-50 rounded-xl">
-        <div class="text-6xl mb-4">🎯</div>
-        <p class="text-calm-500">还没有创建任务</p>
-        <p class="text-calm-400 text-sm mt-2">点击上方按钮添加第一个任务</p>
+      <div
+        v-if="store.tasks.length === 0"
+        class="rounded-xl border border-dashed border-calm-300 px-5 py-8 text-center"
+      >
+        <p class="text-[14px] text-calm-600">还没有创建任务</p>
+        <p class="mt-1 text-[13px] text-calm-400">点击上方按钮添加第一个任务</p>
       </div>
 
       <!-- "克"任务 -->
       <div v-if="dontWantTasks.length > 0" class="mb-6">
-        <h3 class="text-lg font-medium text-calm-700 mb-3">「克」任务</h3>
+        <h3 class="mb-3 text-[13px] font-medium uppercase tracking-[0.12em] text-calm-400">「克」任务</h3>
         <div class="space-y-3">
           <div v-for="task in dontWantTasks" :key="task.id" class="card">
             <div class="flex items-center justify-between mb-2">
@@ -37,7 +39,7 @@
 
               <button
                 @click="showTaskDeleteConfirm(task.id, task.name)"
-                class="text-calm-400 hover:text-red-500 transition-colors"
+                class="text-calm-400 hover:text-clay-500 transition-colors"
               >
                 ✕
               </button>
@@ -80,7 +82,7 @@
 
       <!-- "修"任务 -->
       <div v-if="doWantTasks.length > 0" class="mb-6">
-        <h3 class="text-lg font-medium text-calm-700 mb-3">「修」任务</h3>
+        <h3 class="mb-3 text-[13px] font-medium uppercase tracking-[0.12em] text-calm-400">「修」任务</h3>
         <div class="space-y-3">
           <div v-for="task in doWantTasks" :key="task.id" class="card">
             <div class="flex items-center justify-between mb-2">
@@ -89,7 +91,7 @@
                   @click="store.toggleTask(task.id)"
                   class="mr-3 w-8 h-8 rounded-full border-2 flex items-center justify-center"
                   :class="{
-                    'border-green-500 bg-green-500': task.isEnabled,
+                    'border-primary-600 bg-primary-600': task.isEnabled,
                     'border-calm-300': !task.isEnabled
                   }"
                 >
@@ -102,7 +104,7 @@
 
               <button
                 @click="showTaskDeleteConfirm(task.id, task.name)"
-                class="text-calm-400 hover:text-red-500 transition-colors"
+                class="text-calm-400 hover:text-clay-500 transition-colors"
               >
                 ✕
               </button>
@@ -145,8 +147,8 @@
       </p>
     </div>
 
-    <!-- 云同步 -->
-    <div class="card mb-6">
+    <!-- 云同步（隐藏中，开关见 src/config/features.ts） -->
+    <div v-if="CLOUD_ENABLED" class="card mb-6">
       <h3 class="font-medium text-calm-800 mb-3 flex items-center">
         <span class="mr-2">☁️</span>
         云同步
@@ -247,7 +249,7 @@
         <div class="flex space-x-3">
           <button
             @click="clearAllData"
-            class="btn-secondary flex-1 text-red-600 border-red-200 hover:bg-red-50"
+            class="btn-secondary flex-1 text-clay-600 border-clay-200 hover:bg-clay-50"
           >
             清除所有数据
           </button>
@@ -261,7 +263,8 @@
       <div class="text-calm-600 text-sm space-y-2">
         <p>版本: 1.4.0</p>
         <p>本地优先：不登录也能完整使用，数据保存在您的设备浏览器中。</p>
-        <p>登录后可开启云同步，把数据备份到云端并在换设备时恢复。</p>
+        <p v-if="CLOUD_ENABLED">登录后可开启云同步，把数据备份到云端并在换设备时恢复。</p>
+        <p v-else>数据只保存在本机浏览器。换设备请用「导出备份文件 / 从备份文件恢复」迁移。</p>
         <p class="text-xs text-calm-400 mt-4">「一念」- 冲动管理工具</p>
       </div>
     </div>
@@ -273,7 +276,7 @@
       @click.self="showConfirmClear = false"
     >
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div class="text-6xl text-red-500 mb-4 text-center">⚠️</div>
+        
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认清除数据</h3>
         <p class="text-calm-600 text-center mb-6">
           这将删除所有任务、念与记录，无法恢复。确定继续吗？
@@ -281,7 +284,7 @@
 
         <div class="flex space-x-3">
           <button @click="showConfirmClear = false" class="btn-secondary flex-1">取消</button>
-          <button @click="confirmClearData" class="btn-primary flex-1 bg-red-500 hover:bg-red-600">
+          <button @click="confirmClearData" class="btn-primary flex-1 bg-clay-500 hover:bg-clay-600">
             确认清除
           </button>
         </div>
@@ -294,7 +297,7 @@
       @click.self="cancelRestore"
     >
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div class="text-6xl text-blue-500 mb-4 text-center">📥</div>
+        
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认恢复备份</h3>
         <p class="text-calm-600 text-center mb-4">
           备份包含 {{ pendingBackup.tasks.length }} 个任务、{{
@@ -321,7 +324,7 @@
       @click.self="cancelTaskDelete"
     >
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div class="text-6xl text-red-500 mb-4 text-center">⚠️</div>
+        
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认删除任务</h3>
         <p class="text-calm-600 text-center mb-4">「{{ taskToDelete?.name }}」</p>
         <p class="text-calm-600 text-center mb-6">
@@ -330,7 +333,7 @@
 
         <div class="flex space-x-3">
           <button @click="cancelTaskDelete" class="btn-secondary flex-1">取消</button>
-          <button @click="confirmTaskDelete" class="btn-primary flex-1 bg-red-500 hover:bg-red-600">
+          <button @click="confirmTaskDelete" class="btn-primary flex-1 bg-clay-500 hover:bg-clay-600">
             确认删除
           </button>
         </div>
@@ -343,17 +346,17 @@
     <!-- 倾诉选项管理弹窗 -->
     <DumpOptionsManager :is-open="showDumpManager" @close="showDumpManager = false" />
 
-    <!-- 云端同步登录弹窗 -->
-    <CloudLoginModal :is-open="showCloudLogin" @close="showCloudLogin = false" />
+    <!-- 云端同步登录弹窗（隐藏中） -->
+    <CloudLoginModal v-if="CLOUD_ENABLED" :is-open="showCloudLogin" @close="showCloudLogin = false" />
 
-    <!-- 云端数据恢复确认 -->
+    <!-- 云端数据恢复确认（隐藏中） -->
     <div
-      v-if="pendingCloudBackup"
+      v-if="CLOUD_ENABLED && pendingCloudBackup"
       class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
       @click.self="pendingCloudBackup = null"
     >
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div class="text-6xl text-blue-500 mb-4 text-center">☁️</div>
+        
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认从云端恢复</h3>
         <p class="text-calm-600 text-center mb-4">
           云端备份包含 {{ pendingCloudBackup.taskCount }} 个任务、{{
@@ -381,6 +384,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import { CLOUD_ENABLED } from '@/config/features'
 import { useCloudStore } from '@/stores/useCloudStore'
 import { useNotification } from '@/composables/useNotification'
 import NotificationContainer from '@/components/NotificationContainer.vue'
@@ -403,7 +407,7 @@ const pendingBackup = ref<BackupFile | null>(null)
 const pendingCloudBackup = ref<CloudBackupRecord | null>(null)
 
 onMounted(() => {
-  void cloudStore.refreshCloudSummary()
+  if (CLOUD_ENABLED) void cloudStore.refreshCloudSummary()
 })
 
 // 任务删除相关状态

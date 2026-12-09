@@ -16,7 +16,7 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: () => import('@/views/HomeView.vue'),
-      meta: { title: '首页' }
+      meta: { title: '一念' }
     },
     {
       path: '/intervention',

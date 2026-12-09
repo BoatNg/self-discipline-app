@@ -1,88 +1,85 @@
 <template>
-  <div class="flex flex-col items-center justify-center min-h-[calc(100vh-120px)]">
-    <div class="mb-8 text-center">
-      <h2 class="text-2xl font-medium text-calm-800 mb-4">最后一步</h2>
-      <p class="text-calm-600">选择最符合你当前状态的结果</p>
+  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-120px)]">
+    <div class="mb-6">
+      <p class="eyebrow">最后一步</p>
+      <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">这次怎么样？</h2>
+      <p class="mt-1 text-[13px] text-calm-500">选一个最符合你现在的状态</p>
     </div>
 
-    <!-- 结果选项 -->
-    <div class="grid grid-cols-1 gap-4 w-full max-w-md mb-8">
+    <div class="mb-5 grid w-full max-w-md grid-cols-1 gap-3">
       <button
         @click="selectOutcome('resisted')"
-        class="p-6 rounded-2xl border-2 text-center transition-all duration-200 hover:shadow-lg"
-        :class="{
-          'border-green-500 bg-green-50 text-green-800': selectedOutcome === 'resisted',
-          'border-calm-200 bg-white text-calm-800 hover:border-green-300 hover:bg-green-50':
-            selectedOutcome !== 'resisted'
-        }"
+        class="card card-hover flex items-center gap-4 p-5 text-left"
+        :class="selectedOutcome === 'resisted' ? '!border-primary-400 !bg-primary-50' : ''"
       >
-        <div class="text-4xl mb-3">✅</div>
-        <div class="text-xl font-medium mb-2">我扛住了</div>
-        <div class="text-sm text-calm-500">冲动过去了，我没有屈服</div>
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+          :class="selectedOutcome === 'resisted' ? 'bg-primary-600 text-white' : 'bg-calm-100 text-calm-600'"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+        </span>
+        <span class="min-w-0">
+          <span class="block text-[15px] font-semibold text-calm-900">我扛住了</span>
+          <span class="mt-0.5 block text-[12px] text-calm-500">冲动过去了，我没有屈服</span>
+        </span>
       </button>
 
       <button
         @click="selectOutcome('relapsed')"
-        class="p-6 rounded-2xl border-2 text-center transition-all duration-200 hover:shadow-lg"
-        :class="{
-          'border-calm-500 bg-calm-50 text-calm-800': selectedOutcome === 'relapsed',
-          'border-calm-200 bg-white text-calm-800 hover:border-calm-300 hover:bg-calm-50':
-            selectedOutcome !== 'relapsed'
-        }"
+        class="card card-hover flex items-center gap-4 p-5 text-left"
+        :class="selectedOutcome === 'relapsed' ? '!border-calm-400 !bg-calm-100' : ''"
       >
-        <div class="text-4xl mb-3">📝</div>
-        <div class="text-xl font-medium mb-2">我没扛住</div>
-        <div class="text-sm text-calm-500">我还是做了，但没关系</div>
+        <span
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+          :class="selectedOutcome === 'relapsed' ? 'bg-calm-600 text-white' : 'bg-calm-100 text-calm-600'"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </span>
+        <span class="min-w-0">
+          <span class="block text-[15px] font-semibold text-calm-900">我没扛住</span>
+          <span class="mt-0.5 block text-[12px] text-calm-500">我还是做了，但没关系</span>
+        </span>
       </button>
     </div>
 
-    <!-- 提示文字 -->
-    <div class="max-w-sm text-center text-calm-500 mb-8">
-      <p class="mb-2">🎯 两种结果都是有效的</p>
-      <p class="text-sm">使用工具本身就是进步，结果只是记录</p>
-    </div>
+    <p class="mb-6 max-w-sm text-center text-[12px] leading-relaxed text-calm-400">
+      两种结果都算数，使用工具本身就是进步
+    </p>
 
-    <!-- 任务关联入口 -->
-    <div v-if="store.isInIntervention" class="w-full max-w-md mb-8">
-      <!-- 任务关联选择 -->
-      <div class="text-center p-4 bg-calm-50 rounded-xl">
-        <p class="text-calm-600 mb-3">这次冲动和哪个任务相关？（可选）</p>
+    <div v-if="store.isInIntervention" class="mb-5 w-full max-w-md">
+      <div class="card p-4">
+        <p class="text-[13px] font-medium text-calm-700">
+          关联「克」任务<span class="font-normal text-calm-400">（可选）</span>
+        </p>
 
-        <!-- 如果已经有选择的任务，显示当前选择 -->
         <div
           v-if="selectedTaskId"
-          class="mb-4 p-3 bg-primary-50 rounded-lg border border-primary-200"
+          class="mt-3 flex items-center justify-between rounded-lg border border-primary-200 bg-primary-50 p-3"
         >
-          <div class="flex items-center justify-between">
-            <div class="flex items-center">
-              <div
-                class="w-5 h-5 rounded-full bg-primary-500 mr-2 flex items-center justify-center"
-              >
-                <span class="text-white text-xs">✓</span>
-              </div>
-              <span class="text-primary-600 font-medium">{{ getSelectedTaskName() }}</span>
-            </div>
-            <button @click="clearTaskSelection" class="text-calm-500 hover:text-calm-700 text-sm">
-              取消
-            </button>
+          <div class="flex items-center gap-2">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary-600 text-white">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+            </span>
+            <span class="text-[13px] font-medium text-primary-700">{{ getSelectedTaskName() }}</span>
           </div>
+          <button @click="clearTaskSelection" class="min-h-[36px] px-1 text-[12px] text-calm-500 hover:text-calm-700">
+            取消
+          </button>
         </div>
 
-        <!-- 选择任务按钮（只有在没有自动匹配时才显示） -->
         <button
           v-if="!hasAutoMatchedTask"
           @click="showTaskSelection = true"
-          class="btn-secondary w-full text-primary-600 border-primary-200 hover:bg-primary-50"
+          class="btn-secondary mt-3 w-full text-[13px] text-primary-700"
         >
           {{ selectedTaskId ? '重新选择' : '选择「克」任务' }}
         </button>
 
-        <!-- 如果没有"我不要"任务，显示添加任务按钮 -->
         <div v-if="store.tasks.filter((t) => t.type === 'DONT_WANT').length === 0" class="mt-3">
-          <p class="text-calm-500 text-sm mb-2">还没有「克」类型的任务</p>
+          <p class="mb-2 text-[12px] text-calm-400">还没有「克」类型的任务</p>
           <button
             @click="showAddTask = true"
-            class="btn-secondary w-full text-green-600 border-green-200 hover:bg-green-50"
+            class="btn-secondary w-full text-[13px] text-primary-700"
           >
             添加新任务
           </button>
@@ -90,10 +87,9 @@
       </div>
     </div>
 
-    <!-- 完成按钮 -->
     <button
       @click="completeIntervention"
-      class="btn-primary w-full max-w-md"
+      class="btn-primary mt-auto w-full max-w-md"
       :disabled="!selectedOutcome"
     >
       完成记录
@@ -107,7 +103,7 @@
     >
       <div class="bg-white rounded-t-2xl w-full max-w-md max-h-[80vh] overflow-y-auto">
         <div class="p-6">
-          <h3 class="text-lg font-medium text-calm-800 mb-4">这次冲动，更像是下面哪个？</h3>
+          <h3 class="mb-4 text-[17px] font-semibold tracking-tight text-calm-900">这次冲动更像是哪个任务？</h3>
 
           <!-- 任务列表（只显示"我不要"任务） -->
           <div class="space-y-3 mb-6">

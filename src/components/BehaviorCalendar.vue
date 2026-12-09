@@ -50,7 +50,7 @@
             <div
               :class="{
                 'bg-purple-100 text-purple-800': task.type === 'DONT_WANT',
-                'bg-blue-100 text-blue-800': task.type === 'DO_WANT'
+                'bg-calm-100 text-calm-600': task.type === 'DO_WANT'
               }"
               class="w-6 h-6 rounded-full flex items-center justify-center mr-2 flex-shrink-0"
             >
@@ -101,7 +101,7 @@
       <div class="flex flex-wrap gap-4">
         <div class="flex items-center">
           <div
-            class="w-6 h-6 bg-green-100 text-green-800 rounded-md flex items-center justify-center mr-2"
+            class="w-6 h-6 bg-primary-100 text-primary-900 rounded-md flex items-center justify-center mr-2"
           >
             <span class="text-sm">🟢</span>
           </div>
@@ -109,7 +109,7 @@
         </div>
         <div class="flex items-center">
           <div
-            class="w-6 h-6 bg-red-100 text-red-800 rounded-md flex items-center justify-center mr-2"
+            class="w-6 h-6 bg-clay-100 text-clay-600 rounded-md flex items-center justify-center mr-2"
           >
             <span class="text-sm">🔴</span>
           </div>
@@ -182,13 +182,13 @@ const getStatusCellClass = (status: string, isToday: boolean) => {
 
   switch (status) {
     case 'SUCCESS':
-      return `${baseClasses} bg-green-100 text-green-800 hover:bg-green-200 ${isToday ? 'ring-2 ring-green-300' : ''}`
+      return `${baseClasses} bg-primary-100 text-primary-900 hover:bg-primary-200 ${isToday ? 'ring-2 ring-primary-300' : ''}`
     case 'FAILURE':
-      return `${baseClasses} bg-red-100 text-red-800 hover:bg-red-200 ${isToday ? 'ring-2 ring-red-300' : ''}`
+      return `${baseClasses} bg-clay-100 text-clay-600 hover:bg-clay-200 ${isToday ? 'ring-2 ring-clay-300' : ''}`
     case 'UNKNOWN':
       return `${baseClasses} bg-calm-100 text-calm-600 hover:bg-calm-200 ${isToday ? 'ring-2 ring-calm-300' : ''}`
     default:
-      return `${baseClasses} bg-gray-100 text-gray-500 hover:bg-gray-200`
+      return `${baseClasses} bg-calm-100 text-calm-500 hover:bg-calm-200`
   }
 }
 

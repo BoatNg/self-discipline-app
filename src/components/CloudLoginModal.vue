@@ -16,7 +16,7 @@
         登录后可以把任务、打卡记录和念备份到云端，换手机或换浏览器时一键恢复。
       </p>
 
-      <p v-if="errorMessage" class="text-xs text-red-500 mb-3 text-center">{{ errorMessage }}</p>
+      <p v-if="errorMessage" class="text-xs text-clay-500 mb-3 text-center">{{ errorMessage }}</p>
 
       <button class="btn-primary w-full" :disabled="signingIn" @click="handleWorkBuddy">
         {{ signingIn ? '正在跳转...' : '使用 WorkBuddy 账号登录' }}

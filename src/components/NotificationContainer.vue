@@ -6,20 +6,20 @@
         :key="notification.id"
         class="rounded-xl shadow-lg p-4 flex items-start border transform transition-all duration-300"
         :class="{
-          'bg-green-50 border-green-200': notification.type === 'success',
-          'bg-red-50 border-red-200': notification.type === 'error',
-          'bg-yellow-50 border-yellow-200': notification.type === 'warning',
-          'bg-blue-50 border-blue-200': notification.type === 'info'
+          'bg-primary-50 border-primary-200': notification.type === 'success',
+          'bg-clay-100 border-clay-200': notification.type === 'error',
+          'bg-clay-50 border-clay-200': notification.type === 'warning',
+          'bg-calm-100 border-calm-200': notification.type === 'info'
         }"
       >
         <!-- 图标 -->
         <div class="mr-3 mt-0.5 flex-shrink-0">
-          <span v-if="notification.type === 'success'" class="text-green-500 text-xl"> ✅ </span>
-          <span v-else-if="notification.type === 'error'" class="text-red-500 text-xl"> ⚠️ </span>
-          <span v-else-if="notification.type === 'warning'" class="text-yellow-500 text-xl">
+          <span v-if="notification.type === 'success'" class="text-primary-600 text-xl"> ✅ </span>
+          <span v-else-if="notification.type === 'error'" class="text-clay-500 text-xl"> ⚠️ </span>
+          <span v-else-if="notification.type === 'warning'" class="text-clay-500 text-xl">
             ⚠️
           </span>
-          <span v-else class="text-blue-500 text-xl"> ℹ️ </span>
+          <span v-else class="text-calm-500 text-xl"> ℹ️ </span>
         </div>
 
         <!-- 内容 -->
@@ -27,10 +27,10 @@
           <p
             class="text-sm font-medium"
             :class="{
-              'text-green-700': notification.type === 'success',
-              'text-red-700': notification.type === 'error',
-              'text-yellow-700': notification.type === 'warning',
-              'text-blue-700': notification.type === 'info'
+              'text-primary-800': notification.type === 'success',
+              'text-clay-600': notification.type === 'error',
+              'text-clay-500': notification.type === 'warning',
+              'text-calm-600': notification.type === 'info'
             }"
           >
             {{ notification.message }}

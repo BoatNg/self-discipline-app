@@ -1,20 +1,40 @@
 <template>
-  <div class="flex flex-col min-h-[calc(100vh-200px)]">
-    <div class="flex items-center justify-between mb-4">
-      <button @click="goBack" class="text-calm-500 hover:text-calm-700 flex items-center gap-1 text-sm">
-        &larr; 返回
+  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-200px)]">
+    <div class="mb-4 flex items-center justify-between gap-4">
+      <button
+        @click="goBack"
+        class="-ml-2 flex min-h-[44px] items-center gap-1.5 px-2 text-[14px] text-calm-500 transition-colors hover:text-calm-800"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 6l-6 6 6 6" />
+        </svg>
+        返回
       </button>
-      <div class="flex items-center gap-2">
-        <button @click="handleDelete" v-if="isEditing" class="px-3 py-1.5 text-sm text-calm-500 hover:text-red-500 rounded-lg transition-colors">
+      <div class="flex items-center gap-3">
+        <button
+          v-if="isEditing"
+          @click="handleDelete"
+          class="min-h-[44px] px-1 text-[14px] text-calm-400 transition-colors hover:text-clay-500"
+        >
           删除
         </button>
-        <button @click="handleSave" class="btn-primary text-sm px-4 py-1.5">
+        <button @click="handleSave" class="btn-primary min-h-[40px] px-5 py-2 text-[14px]">
           {{ isEditing ? '保存' : '写下' }}
         </button>
       </div>
     </div>
 
-    <div class="card flex-1 flex flex-col">
+    <div class="card flex flex-1 flex-col overflow-hidden p-0">
       <NianEditor
         v-model="content"
         v-model:mood="mood"

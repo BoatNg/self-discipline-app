@@ -6,13 +6,22 @@ import { VueMcp } from 'vite-plugin-vue-mcp'
 // import vueDevTools from 'vite-plugin-vue-devtools'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 
+/**
+ * 只有发布沙箱才会注入 VITE_DEPLOY=1（见 AGENTS.md 的发布命令）。
+ * 不能直接用 PORT 判断：本地预览启动器也会注入随机 PORT，那会把端口和 HTTPS 一起改坏。
+ */
+const isDeployEnv = process.env.VITE_DEPLOY === '1'
+
 export default defineConfig({
   server: {
-    port: 13348, // 指定端口
+    // 本地开发固定 13348（预览面板也按这个端口访问）
+    port: isDeployEnv ? Number(process.env.PORT) || 3000 : 13348,
     strictPort: true, // 如果端口被占用，直接报错（不自动换端口）
     host: '0.0.0.0', // 可选，默认是 localhost
+    allowedHosts: true, // 允许发布环境的反向代理域名访问
     cors: true, // 开启 CORS，允许跨域请求
-    https: true
+    // 本地和发布都用 HTTP；localhost 仍算安全上下文，PWA 不受影响
+    https: false
   },
   plugins: [
     basicSsl(),

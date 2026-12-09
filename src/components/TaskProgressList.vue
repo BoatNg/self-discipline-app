@@ -27,7 +27,7 @@
             <div
               :class="{
                 'bg-purple-100 text-purple-800': progress.taskType === 'DONT_WANT',
-                'bg-blue-100 text-blue-800': progress.taskType === 'DO_WANT'
+                'bg-calm-100 text-calm-600': progress.taskType === 'DO_WANT'
               }"
               class="w-10 h-10 rounded-full flex items-center justify-center mr-3 flex-shrink-0"
             >
@@ -44,7 +44,7 @@
                 <span
                   :class="{
                     'bg-purple-100 text-purple-800': progress.taskType === 'DONT_WANT',
-                    'bg-blue-100 text-blue-800': progress.taskType === 'DO_WANT'
+                    'bg-calm-100 text-calm-600': progress.taskType === 'DO_WANT'
                   }"
                   class="text-xs px-2 py-0.5 rounded-full ml-2 flex-shrink-0"
                 >
@@ -118,11 +118,11 @@ const getTaskTypeLabel = (type: string) => {
 
 const getStreakBadgeClass = (streakDays: number) => {
   if (streakDays >= 30) {
-    return 'bg-gradient-to-br from-yellow-50 to-yellow-100 text-yellow-800 border border-yellow-200'
+    return 'bg-gradient-to-br from-clay-50 to-clay-100 text-clay-600 border border-clay-200'
   } else if (streakDays >= 7) {
-    return 'bg-gradient-to-br from-green-50 to-green-100 text-green-800 border border-green-200'
+    return 'bg-gradient-to-br from-primary-50 to-primary-100 text-primary-900 border border-primary-200'
   } else if (streakDays >= 3) {
-    return 'bg-gradient-to-br from-blue-50 to-blue-100 text-blue-800 border border-blue-200'
+    return 'bg-gradient-to-br from-calm-100 to-calm-100 text-calm-600 border border-calm-200'
   } else {
     return 'bg-gradient-to-br from-calm-50 to-calm-100 text-calm-800 border border-calm-200'
   }
@@ -130,11 +130,11 @@ const getStreakBadgeClass = (streakDays: number) => {
 
 const getProgressBarClass = (streakDays: number) => {
   if (streakDays >= 30) {
-    return 'bg-gradient-to-r from-yellow-400 to-yellow-500'
+    return 'bg-gradient-to-r from-clay-400 to-clay-500'
   } else if (streakDays >= 7) {
-    return 'bg-gradient-to-r from-green-400 to-green-500'
+    return 'bg-gradient-to-r from-primary-400 to-primary-600'
   } else if (streakDays >= 3) {
-    return 'bg-gradient-to-r from-blue-400 to-blue-500'
+    return 'bg-gradient-to-r from-calm-400 to-calm-500'
   } else {
     return 'bg-gradient-to-r from-calm-400 to-calm-500'
   }

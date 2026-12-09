@@ -41,7 +41,7 @@
         <div
           :class="{
             'text-calm-800 font-bold': day.isToday,
-            'text-red-600': day.isWeekend,
+            'text-clay-600': day.isWeekend,
             'text-calm-600': !day.isToday && !day.isWeekend
           }"
           class="text-sm"
@@ -80,7 +80,7 @@
               {{ day.month }}月
             </div>
           </div>
-          <div v-if="day.isWeekend" class="text-xs px-1.5 py-0.5 bg-red-50 text-red-600 rounded">
+          <div v-if="day.isWeekend" class="text-xs px-1.5 py-0.5 bg-clay-50 text-clay-600 rounded">
             周末
           </div>
         </div>
@@ -92,7 +92,7 @@
             <div v-if="day.taskSummary.successCount > 0" class="flex items-center justify-between">
               <div class="flex items-center">
                 <div
-                  class="w-4 h-4 bg-green-100 text-green-800 rounded flex items-center justify-center mr-1.5"
+                  class="w-4 h-4 bg-primary-100 text-primary-900 rounded flex items-center justify-center mr-1.5"
                 >
                   <span class="text-xs">✅</span>
                 </div>
@@ -105,7 +105,7 @@
             <div v-if="day.taskSummary.failureCount > 0" class="flex items-center justify-between">
               <div class="flex items-center">
                 <div
-                  class="w-4 h-4 bg-red-100 text-red-800 rounded flex items-center justify-center mr-1.5"
+                  class="w-4 h-4 bg-clay-100 text-clay-600 rounded flex items-center justify-center mr-1.5"
                 >
                   <span class="text-xs">🔴</span>
                 </div>
@@ -175,7 +175,7 @@
         </div>
         <div class="flex items-center">
           <div
-            class="w-4 h-4 bg-green-100 text-green-800 rounded flex items-center justify-center mr-2"
+            class="w-4 h-4 bg-primary-100 text-primary-900 rounded flex items-center justify-center mr-2"
           >
             <span class="text-xs">✅</span>
           </div>
@@ -186,7 +186,7 @@
         </div>
         <div class="flex items-center">
           <div
-            class="w-4 h-4 bg-red-100 text-red-800 rounded flex items-center justify-center mr-2"
+            class="w-4 h-4 bg-clay-100 text-clay-600 rounded flex items-center justify-center mr-2"
           >
             <span class="text-xs">🔴</span>
           </div>
@@ -242,10 +242,10 @@ const calculateCompletionRate = (day: any) => {
 // 获取完成率颜色类
 const getCompletionRateClass = (day: any) => {
   const rate = calculateCompletionRate(day)
-  if (rate >= 80) return 'bg-gradient-to-r from-green-400 to-green-500'
-  if (rate >= 50) return 'bg-gradient-to-r from-blue-400 to-blue-500'
-  if (rate > 0) return 'bg-gradient-to-r from-yellow-400 to-yellow-500'
-  return 'bg-gradient-to-r from-red-400 to-red-500'
+  if (rate >= 80) return 'bg-gradient-to-r from-primary-400 to-primary-600'
+  if (rate >= 50) return 'bg-gradient-to-r from-calm-400 to-calm-500'
+  if (rate > 0) return 'bg-gradient-to-r from-clay-400 to-clay-500'
+  return 'bg-gradient-to-r from-clay-400 to-clay-500'
 }
 </script>
 

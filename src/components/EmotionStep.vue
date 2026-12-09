@@ -1,9 +1,10 @@
 <template>
   <div class="flex flex-col items-center min-h-[calc(100vh-160px)]">
     <!-- 页面标题 -->
-    <div class="mb-3 text-center w-full max-w-md">
-      <h2 class="text-xl font-medium text-calm-800">这一刻，你感受到什么？</h2>
-      <p class="text-sm text-calm-600">识别并标记此刻的负面情绪（可多选）</p>
+    <div class="mx-auto mb-4 w-full max-w-md text-center">
+      <p class="eyebrow">情绪标定</p>
+      <h2 class="mt-1.5 text-[18px] font-semibold tracking-tight text-calm-900">这一刻，你感受到什么？</h2>
+      <p class="mt-1 text-[12px] text-calm-500">识别并标记此刻的情绪（可多选）</p>
     </div>
 
     <!-- 分类 Tab -->

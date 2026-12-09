@@ -22,7 +22,7 @@
           </button>
           <button
             @click="startDelete(option)"
-            class="p-2 text-calm-400 hover:text-red-500 transition-colors"
+            class="p-2 text-calm-400 hover:text-clay-500 transition-colors"
           >
             🗑️
           </button>
@@ -71,12 +71,12 @@
         @click.self="showDeleteConfirm = false"
       >
         <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-          <div class="text-6xl text-red-500 mb-4 text-center">⚠️</div>
+          <div class="text-6xl text-clay-500 mb-4 text-center">⚠️</div>
           <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认删除</h3>
           <p class="text-calm-600 text-center mb-6">「{{ optionToDelete?.text }}」</p>
           <div class="flex space-x-3">
             <button @click="showDeleteConfirm = false" class="btn-secondary flex-1">取消</button>
-            <button @click="confirmDelete" class="btn-primary flex-1 bg-red-500 hover:bg-red-600">
+            <button @click="confirmDelete" class="btn-primary flex-1 bg-clay-500 hover:bg-clay-600">
               确认删除
             </button>
           </div>
@@ -90,7 +90,7 @@
         @click.self="showResetConfirm = false"
       >
         <div class="bg-white rounded-2xl p-6 w-full max-w-md">
-          <div class="text-6xl text-yellow-500 mb-4 text-center">⚠️</div>
+          <div class="text-6xl text-clay-500 mb-4 text-center">⚠️</div>
           <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">恢复默认选项</h3>
           <p class="text-calm-600 text-center mb-6">
             这将重置所有倾诉选项，您的自定义选项会被删除。确定继续吗？

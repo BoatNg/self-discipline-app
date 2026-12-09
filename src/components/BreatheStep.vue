@@ -4,49 +4,73 @@
   >
     <!-- 标题区域 -->
     <div class="mb-6 text-center">
-      <h2 class="text-2xl font-semibold text-calm-800 mb-2 tracking-wide">跟着呼吸</h2>
-      <p class="text-calm-500">专注当下，感受呼吸节奏</p>
+      <p class="eyebrow">呼吸</p>
+      <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">跟着呼吸</h2>
+      <p class="mt-1 text-[13px] text-calm-500">专注当下，感受呼吸节奏</p>
     </div>
 
     <!-- 呼吸阶段显示 -->
     <div class="relative w-full max-w-md">
       <!-- 背景装饰 -->
       <div
-        class="absolute inset-0 bg-gradient-to-br from-calm-50 to-primary-50 rounded-3xl -z-10 opacity-60"
+        class="absolute inset-0 -z-10 rounded-2xl bg-primary-50/50"
       ></div>
 
       <!-- 阶段显示 -->
       <div class="text-center py-2 px-6">
-        <!-- Emoji显示 - 使用快速过渡 -->
-        <transition name="emoji-fade" mode="out-in">
-          <div v-if="!isCompleted"  class="text-8xl mb-6 animate-emoji-pulse">
-            {{ currentEmoji }}
-          </div>
-          <div v-else :key="'complete'" class="text-8xl mb-6">✨</div>
-        </transition>
-
-        <!-- 阶段名称 -->
-        <div v-if="!isCompleted" class="text-3xl font-semibold text-calm-800 tracking-wide mb-4">
-          {{ breathePhase }}
-        </div>
-        <div v-else class="text-3xl font-semibold text-primary-600 tracking-wide mb-4">完成</div>
-
-        <!-- 倒计时 -->
-        <div v-if="!isCompleted" class="text-xl text-calm-600 font-medium mb-2">
-          倒计时
-          <span
-            class="text-primary-600 font-bold text-2xl countdown-transition inline-block min-w-[1.5em] text-center"
-            :class="{
-              'scale-105': countdown <= 3,
-              'text-primary-700': countdown <= 2
-            }"
-            :key="countdown"
+        <!-- 呼吸圆环：光晕 + 主圈随 4-7-8 节奏缩放，文字固定不缩放 -->
+        <div class="relative mx-auto mb-6 flex h-60 w-60 items-center justify-center">
+          <!-- 当前阶段的剩余时间：每秒收缩，任何阶段都看得出在走 -->
+          <svg
+            class="absolute inset-0 h-60 w-60 -rotate-90"
+            viewBox="0 0 240 240"
+            aria-hidden="true"
           >
-            {{ countdown }}
-          </span>
-          秒
+            <circle cx="120" cy="120" r="116" fill="none" stroke="#e3f2ec" stroke-width="3" />
+            <circle
+              cx="120"
+              cy="120"
+              r="116"
+              fill="none"
+              stroke="#2f8f73"
+              stroke-width="3"
+              :stroke-dasharray="phaseCircumference"
+              :stroke-dashoffset="phaseOffset"
+              style="transition: stroke-dashoffset 1s linear"
+            />
+          </svg>
+          <div
+            class="absolute inset-0 rounded-full bg-primary-400/20 blur-2xl transition-transform ease-in-out"
+            :style="{
+              transform: `scale(${phaseScale})`,
+              transitionDuration: `${phaseDuration}ms`
+            }"
+          ></div>
+          <div
+            class="relative h-36 w-36 rounded-full border border-primary-300/70 transition-transform ease-in-out"
+            :style="{
+              transform: `scale(${phaseScale})`,
+              transitionDuration: `${phaseDuration}ms`,
+              background:
+                'radial-gradient(120% 120% at 32% 26%, #f6fcf8 0%, #dff1e7 48%, #b9e1d0 100%)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,.8), 0 10px 30px rgba(47,143,115,.12)'
+            }"
+          ></div>
+          <div class="absolute flex flex-col items-center">
+            <template v-if="!isCompleted">
+              <span class="text-[12px] font-medium tracking-[0.08em] text-primary-700">
+                {{ breathePhase }}
+              </span>
+              <span
+                class="mt-0.5 text-[32px] font-semibold tracking-tight text-primary-900 tabular-nums"
+              >
+                {{ countdown }}
+              </span>
+              <span class="text-[11px] text-primary-600">秒</span>
+            </template>
+            <span v-else class="text-[15px] font-semibold text-primary-700">完成</span>
+          </div>
         </div>
-        <div v-else class="text-xl text-primary-500 font-medium mb-2">🎉 呼吸练习完成</div>
 
         <!-- 进度指示器 -->
         <div class="mt-6">
@@ -70,9 +94,9 @@
 
     <!-- 提示文字 - 更靠近主内容 -->
     <div class=" mb-6 max-w-md text-center px-4">
-      <div class="bg-calm-50/80 backdrop-blur-sm rounded-2xl p-6 shadow-sm hover-scale">
-        <p class="text-lg text-calm-700 font-medium mb-3">🌬️ 专注当下</p>
-        <p class="text-calm-500 leading-relaxed">观察呼吸的自然节奏，让注意力停留在此时此刻。</p>
+      <div class="rounded-2xl border border-calm-200 bg-white p-5">
+        <p class="mb-2 text-[14px] font-medium text-calm-700">专注当下</p>
+        <p class="text-[13px] leading-relaxed text-calm-500">观察呼吸的自然节奏，让注意力停留在此时此刻。</p>
       </div>
     </div>
 
@@ -103,20 +127,18 @@ const countdown = ref(3)
 const breatheTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 const phaseTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 const isCompleted = ref(false)
-
-// 当前阶段emoji映射 - 使用更现代语义化的emoji
-const emojiMap = {
-  吸气: '🌬️', // 微风/吸气
-  屏息: '🧠', // 大脑/专注
-  呼气: '💨', // 呼气/释放
-  完成: '✨' // 完成/闪耀
-}
-
-const currentEmoji = computed(() => {
-  return emojiMap[breathePhase.value as keyof typeof emojiMap] || '💖'
+// 呼吸圆环的缩放：吸气放大、屏息保持、呼气缩小
+const phaseScale = ref(1)
+const phaseDuration = ref(4000)
+// 当前阶段的总秒数，用来画阶段倒计时环
+const phaseTotal = ref(4)
+const phaseCircumference = 2 * Math.PI * 116
+const phaseOffset = computed(() => {
+  const ratio = Math.min(countdown.value / phaseTotal.value, 1)
+  return phaseCircumference * (1 - ratio)
 })
 
-  const startBreathing = () => {
+const startBreathing = () => {
     // 4-7-8 呼吸法：吸气4秒，屏息7秒，呼气8秒（共19秒/周期）
     const phases = [
       { name: '吸气', duration: 4000 },
@@ -131,8 +153,22 @@ const currentEmoji = computed(() => {
       breathePhase.value = phase.name
       phaseIndex.value = currentPhaseIndex
 
+      // 用 transition 的时长跟着阶段走：吸气 4s 放大、屏息保持、呼气 8s 收回
+      if (phase.name === '吸气') {
+        phaseScale.value = 1.5
+        phaseDuration.value = phase.duration
+      } else if (phase.name === '屏息') {
+        // 屏息阶段也缓慢舒展一点，避免长时间完全静止
+        phaseScale.value = 1.53
+        phaseDuration.value = phase.duration
+      } else {
+        phaseScale.value = 1
+        phaseDuration.value = phase.duration
+      }
+
       // 更新倒计时
       const totalSeconds = Math.ceil(phase.duration / 1000)
+      phaseTotal.value = totalSeconds
       let secondsLeft = totalSeconds
 
       // 清除之前的倒计时
