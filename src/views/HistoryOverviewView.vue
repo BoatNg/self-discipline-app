@@ -38,15 +38,8 @@
 
     <!-- 正常内容 -->
     <div v-else class="space-y-8">
-      <!-- 月视图日历 -->
-      <MonthCalendar
-        :month-data="store.monthViewData"
-        :month-text="store.currentMonthText"
-        :year="store.monthViewData.year"
-        @month-change="handleMonthChange"
-        @date-click="handleDateClick"
-        class="card max-w-none"
-      />
+      <!-- 近一年热力图（GitHub 提交记录风格） -->
+      <ContributionHeatmap :data="heatmapData" class="card" />
 
       <!-- 任务连续进度 -->
       <TaskProgressList
@@ -80,7 +73,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import MonthCalendar from '@/components/MonthCalendar.vue'
+import ContributionHeatmap from '@/components/ContributionHeatmap.vue'
+import { generateHeatmapData } from '@/utils/heatmap'
 import TaskProgressList from '@/components/TaskProgressList.vue'
 import meditationImg from '@/assets/illustrations/meditation.svg'
 
@@ -101,26 +95,9 @@ const handleTaskClick = (taskId: string) => {
   // 暂时只记录，后续可以扩展功能
 }
 
-// 处理月导航
-const handleMonthChange = (direction: 'previous' | 'next' | 'current') => {
-  switch (direction) {
-    case 'previous':
-      store.goToPreviousMonth()
-      break
-    case 'next':
-      store.goToNextMonth()
-      break
-    case 'current':
-      store.goToCurrentMonth()
-      break
-  }
-}
-
-// 处理日期点击
-const handleDateClick = (date: Date) => {
-  console.log('点击日期:', date)
-  // 可以在这里实现显示该日期的详细记录
-}
+const heatmapData = computed(() =>
+  generateHeatmapData(store.tasks, store.urgeLogs, store.checkInRecords)
+)
 
 // 模拟加载
 onMounted(() => {

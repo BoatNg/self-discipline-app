@@ -9,7 +9,12 @@
         <span v-if="route.name !== 'home'" class="text-[12px] text-calm-400">一念</span>
       </div>
     </header>
-    <div style="padding-top: 1rem"></div>
+    <!-- 顶栏隐藏时（干预/结果页）由这里让出状态栏的安全区 -->
+    <div
+      :style="{
+        paddingTop: showHeader ? '1rem' : 'calc(env(safe-area-inset-top, 0px) + 1rem)'
+      }"
+    ></div>
     <main
       class="mx-auto w-full max-w-2xl px-5 safe-bottom"
       :class="{
