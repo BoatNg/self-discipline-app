@@ -34,7 +34,7 @@ const router = createRouter({
       path: '/history',
       name: 'history-overview',
       component: () => import('@/views/HistoryOverviewView.vue'),
-      meta: { title: '记录总览' }
+      meta: { title: '记录' }
     },
     {
       path: '/history/detail',

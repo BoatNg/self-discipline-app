@@ -4,7 +4,6 @@
     <div class="mb-6">
       <p class="eyebrow">记录</p>
       <h1 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">行为与任务进度</h1>
-      <p class="mt-1 text-[13px] leading-relaxed text-calm-500">每周视角看你的坚持轨迹</p>
     </div>
 
     <!-- 加载状态 -->
@@ -29,7 +28,7 @@
       <img :src="meditationImg" alt="" class="mx-auto mb-5 h-40 w-auto select-none" />
       <h2 class="text-[17px] font-semibold tracking-tight text-calm-900">还没有任务记录</h2>
       <p class="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-calm-500">
-        创建「修」或「克」任务，开始记录你的每一天
+        创建「修」或「克」任务后，这里会显示每天的进度
       </p>
       <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
         <router-link to="/task/create" class="btn-primary">创建任务</router-link>
@@ -56,36 +55,25 @@
         class="card"
       />
 
-      <!-- 统一详情入口 -->
-      <div class="mt-10 pt-8 border-t border-calm-200">
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <h3 class="text-lg font-medium text-calm-800 mb-1">查看完整记录</h3>
-            <p class="text-calm-500 text-sm">浏览所有冲动记录和打卡历史</p>
-          </div>
-          <router-link
-            to="/history/detail"
-            class="px-6 py-3 bg-calm-100 text-calm-800 rounded-lg font-medium hover:bg-calm-200 transition-colors whitespace-nowrap"
-          >
-            查看全部记录 →
-          </router-link>
-        </div>
-      </div>
+      <!-- 详情入口 -->
+      <router-link
+        to="/history/detail"
+        class="mt-8 flex items-center justify-between border-t border-calm-200 pt-4 text-[14px] text-calm-600 transition-colors hover:text-calm-900"
+      >
+        <span>全部记录</span>
+        <span aria-hidden="true">→</span>
+      </router-link>
     </div>
 
-    <!-- 底部导航 -->
-    <div class="mt-12 pt-8 border-t border-calm-200">
-      <div class="text-sm text-calm-500">
-        <p class="mb-2">连续天数计算说明：</p>
-        <ul class="list-disc list-inside space-y-1">
-          <li><strong>【修】任务</strong>：当天成功打卡记为成功日</li>
-          <li><strong>【克】任务</strong>：当天无失败记录记为成功日</li>
-          <li>遇到失败日时连续天数重新计算</li>
-          <li>未知状态（无记录）不会中断连续天数</li>
-          <li>连续天数用于鼓励坚持，而非制造压力</li>
-        </ul>
-      </div>
-    </div>
+    <!-- 规则说明：低频，默认收起 -->
+    <details class="mt-8 border-t border-calm-200 pt-4">
+      <summary class="cursor-pointer text-[12px] text-calm-400">连续天数怎么算</summary>
+      <ul class="mt-2 space-y-1 text-[12px] leading-relaxed text-calm-500">
+        <li>「修」：当天打卡即为成功日</li>
+        <li>「克」：当天没有失败记录即为成功日</li>
+        <li>失败日会让连续天数重新开始，没有记录不算失败</li>
+      </ul>
+    </details>
   </div>
 </template>
 

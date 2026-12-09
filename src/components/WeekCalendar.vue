@@ -31,7 +31,6 @@
         </div>
         <div class="text-sm text-calm-500">第{{ weekNumber }}周</div>
       </div>
-      <p class="text-calm-500 text-sm">点击日期查看该天所有任务状态</p>
     </div>
 
     <!-- 周日历网格 -->
@@ -158,55 +157,26 @@
       </div>
     </div>
 
-    <!-- 图例说明 -->
-    <div class="mt-6 pt-4 border-t border-calm-200">
-      <div class="text-sm text-calm-500 mb-3">每日状态说明</div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="flex items-center">
-          <div
-            class="w-8 h-8 rounded-full bg-calm-800 text-white flex items-center justify-center font-bold text-sm mr-2"
-          >
-            15
-          </div>
-          <div>
-            <div class="text-xs text-calm-600">今天</div>
-            <div class="text-xs text-calm-400">当前日期</div>
-          </div>
-        </div>
-        <div class="flex items-center">
-          <div
-            class="w-4 h-4 bg-primary-100 text-primary-900 rounded flex items-center justify-center mr-2"
-          >
-            <span class="text-xs">✅</span>
-          </div>
-          <div>
-            <div class="text-xs text-calm-600">成功</div>
-            <div class="text-xs text-calm-400">完成目标</div>
-          </div>
-        </div>
-        <div class="flex items-center">
-          <div
-            class="w-4 h-4 bg-clay-100 text-clay-600 rounded flex items-center justify-center mr-2"
-          >
-            <span class="text-xs">🔴</span>
-          </div>
-          <div>
-            <div class="text-xs text-calm-600">失败</div>
-            <div class="text-xs text-calm-400">未完成</div>
-          </div>
-        </div>
-        <div class="flex items-center">
-          <div
-            class="w-4 h-4 bg-calm-100 text-calm-600 rounded flex items-center justify-center mr-2"
-          >
-            <span class="text-xs">⚪️</span>
-          </div>
-          <div>
-            <div class="text-xs text-calm-600">未知</div>
-            <div class="text-xs text-calm-400">无记录</div>
-          </div>
-        </div>
-      </div>
+    <!-- 图例 -->
+    <div
+      class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-calm-200 pt-4 text-[11px] text-calm-500"
+    >
+      <span class="flex items-center gap-1.5">
+        <span
+          class="flex h-4 w-4 items-center justify-center rounded-full bg-primary-700 text-[9px] font-medium text-white"
+          >今</span
+        >
+        今天
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2.5 w-2.5 rounded-sm bg-primary-400"></span>成功
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2.5 w-2.5 rounded-sm bg-clay-400"></span>失败
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2.5 w-2.5 rounded-sm bg-calm-300"></span>无记录
+      </span>
     </div>
   </div>
 </template>

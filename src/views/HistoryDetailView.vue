@@ -31,7 +31,7 @@
         class="rounded-xl border border-dashed border-calm-300 px-5 py-12 text-center"
       >
         <p class="text-[14px] text-calm-600">还没有冲动记录</p>
-        <p class="mt-1 text-[12px] text-calm-400">点击首页按钮开始第一次干预</p>
+
       </div>
 
       <div v-else class="space-y-3">
@@ -91,7 +91,7 @@
         class="rounded-xl border border-dashed border-calm-300 px-5 py-12 text-center"
       >
         <p class="text-[14px] text-calm-600">还没有打卡记录</p>
-        <p class="mt-1 text-[12px] text-calm-400">创建「修」任务并开始打卡</p>
+
       </div>
 
       <div v-else class="space-y-3">

@@ -12,7 +12,6 @@
         class="rounded-xl border border-dashed border-calm-300 px-5 py-8 text-center"
       >
         <p class="text-[14px] text-calm-600">还没有创建任务</p>
-        <p class="mt-1 text-[13px] text-calm-400">点击上方按钮添加第一个任务</p>
       </div>
 
       <!-- "克"任务 -->
@@ -49,17 +48,17 @@
             <div v-if="store.getTaskStats(task.id)" class="pl-11">
               <div class="text-xs text-calm-500 space-y-1">
                 <div class="flex justify-between">
-                  <span>任务周期:</span>
+                  <span>任务周期：</span>
                   <span class="font-medium">{{ formatTaskPeriod(task) }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span>关联次数:</span>
+                  <span>关联次数：</span>
                   <span class="font-medium">{{
                     store.getTaskStats(task.id)?.associationCount || 0
                   }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span>成功率:</span>
+                  <span>成功率：</span>
                   <span class="font-medium"
                     >{{ store.getTaskStats(task.id)?.successRate || 0 }}%</span
                   >
@@ -68,7 +67,7 @@
                   v-if="store.getTaskStats(task.id)?.lastAssociatedAt"
                   class="flex justify-between"
                 >
-                  <span>最近关联:</span>
+                  <span>最近关联：</span>
                   <span class="font-medium">
                     {{ formatDate(store.getTaskStats(task.id)!.lastAssociatedAt!) }}
                   </span>
@@ -114,7 +113,7 @@
             <div class="pl-11">
               <div class="text-xs text-calm-500 space-y-1">
                 <div class="flex justify-between">
-                  <span>任务周期:</span>
+                  <span>任务周期：</span>
                   <span class="font-medium">{{ formatTaskPeriod(task) }}</span>
                 </div>
                 <div class="flex justify-between">
@@ -142,9 +141,7 @@
           管理选项
         </button>
       </div>
-      <p class="text-calm-600 text-sm">
-        当前共 {{ store.dumpOptions.length }} 个选项。点击"管理选项"增删改选项。
-      </p>
+      <p class="text-[13px] text-calm-500">共 {{ store.dumpOptions.length }} 个选项</p>
     </div>
 
     <!-- 云同步（隐藏中，开关见 src/config/features.ts） -->
@@ -209,12 +206,9 @@
 
     <!-- 本地备份 -->
     <div class="card mb-6">
-      <h3 class="font-medium text-calm-800 mb-3 flex items-center">
-        <span class="mr-2">💾</span>
-        本地备份
-      </h3>
-      <p class="text-sm text-calm-500 mb-4">
-        数据只保存在当前设备的浏览器中。导出备份文件可用于防丢失或迁移到其他设备。
+      <h3 class="mb-3 font-medium text-calm-800">本地备份</h3>
+      <p class="mb-4 text-[13px] leading-relaxed text-calm-500">
+        数据只存在这台设备。导出文件用于备份，或换设备时导入。
       </p>
 
       <div class="space-y-3">
@@ -229,9 +223,6 @@
         />
       </div>
 
-      <p class="text-xs text-calm-400 mt-3">
-        提示：导出的 JSON 文件保存在浏览器下载目录，可自行拷贝到网盘或 U 盘保管。
-      </p>
     </div>
 
     <!-- 数据管理 -->
@@ -239,7 +230,7 @@
       <h3 class="font-medium text-calm-800 mb-3">数据管理</h3>
       <div class="space-y-3">
         <div class="flex justify-between items-center">
-          <span class="text-calm-600">存储的数据</span>
+          <span class="text-calm-500">本机数据</span>
           <span class="text-calm-800 font-medium">
             {{ store.tasks.length }} 个任务, {{ store.nians.length }} 条念,
             {{ store.urgeLogs.length }} 条记录
@@ -259,13 +250,12 @@
 
     <!-- 应用信息 -->
     <div class="card">
-      <h3 class="font-medium text-calm-800 mb-3">关于应用</h3>
-      <div class="text-calm-600 text-sm space-y-2">
-        <p>版本: 1.4.0</p>
-        <p>本地优先：不登录也能完整使用，数据保存在您的设备浏览器中。</p>
-        <p v-if="CLOUD_ENABLED">登录后可开启云同步，把数据备份到云端并在换设备时恢复。</p>
-        <p v-else>数据只保存在本机浏览器。换设备请用「导出备份文件 / 从备份文件恢复」迁移。</p>
-        <p class="text-xs text-calm-400 mt-4">「一念」- 冲动管理工具</p>
+      <h3 class="mb-3 font-medium text-calm-800">关于</h3>
+      <div class="space-y-1 text-[13px] text-calm-500">
+        <p>版本 1.4.0</p>
+        <p v-if="CLOUD_ENABLED">数据存在本机，登录后可同步到云端。</p>
+        <p v-else>数据只存在本机浏览器。</p>
+        <p class="pt-2 text-[12px] text-calm-400">一念 · 冲动管理</p>
       </div>
     </div>
 
@@ -278,9 +268,7 @@
       <div class="bg-white rounded-2xl p-6 w-full max-w-md">
         
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认清除数据</h3>
-        <p class="text-calm-600 text-center mb-6">
-          这将删除所有任务、念与记录，无法恢复。确定继续吗？
-        </p>
+        <p class="mb-6 text-center text-[13px] text-calm-500">删除后无法恢复。</p>
 
         <div class="flex space-x-3">
           <button @click="showConfirmClear = false" class="btn-secondary flex-1">取消</button>
@@ -306,9 +294,7 @@
           条冲动记录、{{ pendingBackup.nians?.length || 0 }}
           条念。
         </p>
-        <p class="text-calm-600 text-center mb-6">
-          恢复后将覆盖本地现有的全部数据，且无法撤销。确定继续吗？
-        </p>
+        <p class="mb-6 text-center text-[13px] text-calm-500">会覆盖本地现有数据，无法撤销。</p>
 
         <div class="flex space-x-3">
           <button @click="cancelRestore" class="btn-secondary flex-1">取消</button>
@@ -327,9 +313,7 @@
         
         <h3 class="text-lg font-medium text-calm-800 mb-2 text-center">确认删除任务</h3>
         <p class="text-calm-600 text-center mb-4">「{{ taskToDelete?.name }}」</p>
-        <p class="text-calm-600 text-center mb-6">
-          这将删除该任务以及所有关联的冲动记录和打卡记录，无法恢复。确定继续吗？
-        </p>
+        <p class="mb-6 text-center text-[13px] text-calm-500">会一并删除关联的冲动与打卡记录。</p>
 
         <div class="flex space-x-3">
           <button @click="cancelTaskDelete" class="btn-secondary flex-1">取消</button>
@@ -367,9 +351,7 @@
         <p class="text-calm-500 text-xs text-center mb-4">
           备份时间：{{ formatCloudTime(pendingCloudBackup.createdAt) }}
         </p>
-        <p class="text-calm-600 text-center mb-6">
-          恢复后将覆盖本地现有的全部数据，且无法撤销。确定继续吗？
-        </p>
+        <p class="mb-6 text-center text-[13px] text-calm-500">会覆盖本地现有数据，无法撤销。</p>
 
         <div class="flex space-x-3">
           <button @click="pendingCloudBackup = null" class="btn-secondary flex-1">取消</button>

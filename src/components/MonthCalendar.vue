@@ -30,7 +30,6 @@
           </button>
         </div>
       </div>
-      <p class="mt-1.5 text-[12px] text-calm-400">点击日期查看该天所有任务状态</p>
     </div>
 
     <!-- 星期头部 -->
@@ -100,43 +99,26 @@
       </div>
     </div>
 
-    <!-- 图例说明（移动端优化） -->
-    <div class="mt-6 pt-4 border-t border-calm-200">
-      <div class="text-sm text-calm-500 mb-3">每日状态说明</div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        <div class="flex items-center">
-          <div
-            class="w-5 h-5 rounded-full bg-calm-800 text-white flex items-center justify-center font-medium text-xs mr-2"
-          >
-            15
-          </div>
-          <div>
-            <div class="text-xs text-calm-600">今天</div>
-            <div class="text-xs text-calm-400">当前日期</div>
-          </div>
-        </div>
-        <div class="flex items-center">
-          <div class="w-2.5 h-2.5 rounded-full bg-primary-600 mr-2"></div>
-          <div>
-            <div class="text-xs text-calm-600">成功</div>
-            <div class="text-xs text-calm-400">任务完成</div>
-          </div>
-        </div>
-        <div class="flex items-center">
-          <div class="w-2.5 h-2.5 rounded-full bg-clay-500 mr-2"></div>
-          <div>
-            <div class="text-xs text-calm-600">失败</div>
-            <div class="text-xs text-calm-400">任务未完成</div>
-          </div>
-        </div>
-        <div class="flex items-center">
-          <div class="w-2.5 h-2.5 rounded-full bg-calm-400 mr-2"></div>
-          <div>
-            <div class="text-xs text-calm-600">未进行</div>
-            <div class="text-xs text-calm-400">今日或未来待完成</div>
-          </div>
-        </div>
-      </div>
+    <!-- 图例 -->
+    <div
+      class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-calm-200 pt-4 text-[11px] text-calm-500"
+    >
+      <span class="flex items-center gap-1.5">
+        <span
+          class="flex h-4 w-4 items-center justify-center rounded-full bg-primary-700 text-[9px] font-medium text-white"
+          >今</span
+        >
+        今天
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-primary-600"></span>成功
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-clay-500"></span>失败
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-calm-300"></span>未进行
+      </span>
     </div>
   </div>
 </template>
