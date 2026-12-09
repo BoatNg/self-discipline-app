@@ -12,11 +12,24 @@
     <!-- 主行动 -->
     <button
       @click="startIntervention()"
-      class="group relative mb-7 w-full rounded-2xl border border-primary-200 bg-primary-50 px-6 py-6 text-left transition-all duration-200 ease-swift hover:border-primary-300 hover:bg-primary-100 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:ring-offset-2 focus-visible:ring-offset-calm-50"
+      class="group relative mb-7 w-full overflow-hidden rounded-2xl border border-primary-200 bg-primary-50 px-6 py-6 text-left transition-all duration-200 ease-swift hover:border-primary-300 hover:bg-primary-100 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:ring-offset-2 focus-visible:ring-offset-calm-50"
     >
-      <p class="text-[11px] font-medium uppercase tracking-[0.14em] text-primary-700">冲动来了</p>
-      <p class="mt-2 pr-16 text-[20px] font-semibold tracking-tight text-primary-900">先停 60 秒</p>
-      <p class="mt-1.5 pr-16 text-[13px] text-primary-700/80">不用解释，不用选任务</p>
+      <!-- 很淡的呼吸波纹，避免纯色块 -->
+      <svg
+        class="pointer-events-none absolute -bottom-12 -right-8 h-44 w-44 text-primary-300/45"
+        viewBox="0 0 176 176"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.2"
+        aria-hidden="true"
+      >
+        <circle cx="88" cy="88" r="40" />
+        <circle cx="88" cy="88" r="58" />
+        <circle cx="88" cy="88" r="76" />
+      </svg>
+      <p class="relative text-[11px] font-medium uppercase tracking-[0.14em] text-primary-700">冲动来了</p>
+      <p class="relative mt-2 pr-16 text-[20px] font-semibold tracking-tight text-primary-900">先停 60 秒</p>
+      <p class="relative mt-1.5 pr-16 text-[13px] text-primary-700/80">不用解释，不用选任务</p>
       <span
         class="absolute right-6 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-primary-600 text-white transition-transform duration-200 group-hover:translate-x-0.5"
         aria-hidden="true"
@@ -75,8 +88,9 @@
 
       <div
         v-if="sortedTasks.length === 0"
-        class="rounded-xl border border-dashed border-calm-300 px-5 py-8 text-center"
+        class="rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-5 py-7 text-center"
       >
+        <img :src="habitImg" alt="" class="mx-auto mb-4 h-32 w-auto select-none" />
         <p class="text-[14px] text-calm-600">还没有任务</p>
         <p class="mt-1 text-[13px] leading-relaxed text-calm-400">
           把想改掉的习惯写下来，冲动时就有地方放
@@ -143,8 +157,9 @@
 
       <div
         v-if="store.recentNians.length === 0"
-        class="rounded-xl border border-dashed border-calm-300 px-5 py-7 text-center"
+        class="rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-5 py-6 text-center"
       >
+        <img :src="diaryImg" alt="" class="mx-auto mb-3 h-28 w-auto select-none" />
         <p class="text-[14px] text-calm-600">记录经验感悟，沉淀成长</p>
         <button
           @click="goToNewNian"
@@ -201,6 +216,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import habitImg from '@/assets/illustrations/healthy-habit.svg'
+import diaryImg from '@/assets/illustrations/diary.svg'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { Task, TaskStatus } from '@/types'

@@ -25,7 +25,8 @@
     </div>
 
     <!-- 空状态 -->
-    <div v-else-if="isEmpty" class="card px-6 py-14 text-center">
+    <div v-else-if="isEmpty" class="card px-6 py-12 text-center">
+      <img :src="meditationImg" alt="" class="mx-auto mb-5 h-40 w-auto select-none" />
       <h2 class="text-[17px] font-semibold tracking-tight text-calm-900">还没有任务记录</h2>
       <p class="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-calm-500">
         创建「修」或「克」任务，开始记录你的每一天
@@ -93,6 +94,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import MonthCalendar from '@/components/MonthCalendar.vue'
 import TaskProgressList from '@/components/TaskProgressList.vue'
+import meditationImg from '@/assets/illustrations/meditation.svg'
 
 const store = useUrgeStore()
 const isLoading = ref(true)

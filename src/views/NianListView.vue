@@ -17,8 +17,9 @@
 
     <div
       v-if="store.sortedNians.length === 0"
-      class="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-calm-300 px-6 py-16 text-center"
+      class="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-6 py-14 text-center"
     >
+      <img :src="diaryImg" alt="" class="mb-5 h-40 w-auto select-none" />
       <p class="text-[15px] text-calm-600">还没有记录</p>
       <p class="mt-1.5 text-[13px] leading-relaxed text-calm-400">
         写下你的第一念，哪怕只有一句话
@@ -74,6 +75,7 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import diaryImg from '@/assets/illustrations/diary.svg'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { NianMood, Nian } from '@/types'
 
