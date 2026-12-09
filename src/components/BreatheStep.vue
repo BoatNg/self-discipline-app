@@ -18,42 +18,23 @@
 
       <!-- 阶段显示 -->
       <div class="text-center py-2 px-6">
-        <!-- 呼吸圆环：光晕 + 主圈随 4-7-8 节奏缩放，文字固定不缩放 -->
-        <div class="relative mx-auto mb-6 flex h-60 w-60 items-center justify-center">
-          <!-- 当前阶段的剩余时间：每秒收缩，任何阶段都看得出在走 -->
-          <svg
-            class="absolute inset-0 h-60 w-60 -rotate-90"
-            viewBox="0 0 240 240"
-            aria-hidden="true"
-          >
-            <circle cx="120" cy="120" r="116" fill="none" stroke="#e3f2ec" stroke-width="3" />
-            <circle
-              cx="120"
-              cy="120"
-              r="116"
-              fill="none"
-              stroke="#2f8f73"
-              stroke-width="3"
-              :stroke-dasharray="phaseCircumference"
-              :stroke-dashoffset="phaseOffset"
-              style="transition: stroke-dashoffset 1s linear"
-            />
-          </svg>
+        <!-- 呼吸圆环：只留一个圆，随 4-7-8 节奏缓慢放大 / 收缩 -->
+        <div class="relative mx-auto mb-8 flex h-64 w-64 items-center justify-center">
           <div
-            class="absolute inset-0 rounded-full bg-primary-400/20 blur-2xl transition-transform ease-in-out"
+            class="absolute h-44 w-44 rounded-full bg-primary-300/20 blur-3xl transition-transform ease-in-out"
             :style="{
               transform: `scale(${phaseScale})`,
               transitionDuration: `${phaseDuration}ms`
             }"
           ></div>
           <div
-            class="relative h-36 w-36 rounded-full border border-primary-300/70 transition-transform ease-in-out"
+            class="relative h-40 w-40 rounded-full border border-primary-200/70 transition-transform ease-in-out"
             :style="{
               transform: `scale(${phaseScale})`,
               transitionDuration: `${phaseDuration}ms`,
               background:
-                'radial-gradient(120% 120% at 32% 26%, #f6fcf8 0%, #dff1e7 48%, #b9e1d0 100%)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,.8), 0 10px 30px rgba(47,143,115,.12)'
+                'radial-gradient(120% 120% at 32% 26%, #f8fdfa 0%, #e2f2ea 50%, #c3e4d5 100%)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,.85), 0 12px 32px rgba(47,143,115,.10)'
             }"
           ></div>
           <div class="absolute flex flex-col items-center">
@@ -62,7 +43,7 @@
                 {{ breathePhase }}
               </span>
               <span
-                class="mt-0.5 text-[32px] font-semibold tracking-tight text-primary-900 tabular-nums"
+                class="mt-0.5 text-[34px] font-semibold tracking-tight text-primary-900 tabular-nums"
               >
                 {{ countdown }}
               </span>
@@ -111,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, inject } from 'vue'
+import { ref, onMounted, onUnmounted, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 
@@ -130,13 +111,6 @@ const isCompleted = ref(false)
 // 呼吸圆环的缩放：吸气放大、屏息保持、呼气缩小
 const phaseScale = ref(1)
 const phaseDuration = ref(4000)
-// 当前阶段的总秒数，用来画阶段倒计时环
-const phaseTotal = ref(4)
-const phaseCircumference = 2 * Math.PI * 116
-const phaseOffset = computed(() => {
-  const ratio = Math.min(countdown.value / phaseTotal.value, 1)
-  return phaseCircumference * (1 - ratio)
-})
 
 const startBreathing = () => {
     // 4-7-8 呼吸法：吸气4秒，屏息7秒，呼气8秒（共19秒/周期）
@@ -155,11 +129,11 @@ const startBreathing = () => {
 
       // 用 transition 的时长跟着阶段走：吸气 4s 放大、屏息保持、呼气 8s 收回
       if (phase.name === '吸气') {
-        phaseScale.value = 1.5
+        phaseScale.value = 1.55
         phaseDuration.value = phase.duration
       } else if (phase.name === '屏息') {
         // 屏息阶段也缓慢舒展一点，避免长时间完全静止
-        phaseScale.value = 1.53
+        phaseScale.value = 1.553
         phaseDuration.value = phase.duration
       } else {
         phaseScale.value = 1
@@ -168,7 +142,6 @@ const startBreathing = () => {
 
       // 更新倒计时
       const totalSeconds = Math.ceil(phase.duration / 1000)
-      phaseTotal.value = totalSeconds
       let secondsLeft = totalSeconds
 
       // 清除之前的倒计时
