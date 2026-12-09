@@ -21,14 +21,14 @@
         <!-- 呼吸圆环：只留一个圆，随 4-7-8 节奏缓慢放大 / 收缩 -->
         <div class="relative mx-auto mb-8 flex h-64 w-64 items-center justify-center">
           <div
-            class="absolute h-44 w-44 rounded-full bg-primary-300/20 blur-3xl transition-transform ease-in-out"
+            class="absolute h-44 w-44 rounded-full bg-primary-300/20 blur-3xl transition-transform ease-linear"
             :style="{
               transform: `scale(${phaseScale})`,
               transitionDuration: `${phaseDuration}ms`
             }"
           ></div>
           <div
-            class="relative h-40 w-40 rounded-full border border-primary-200/70 transition-transform ease-in-out"
+            class="relative h-40 w-40 rounded-full border border-primary-200/70 transition-transform ease-linear"
             :style="{
               transform: `scale(${phaseScale})`,
               transitionDuration: `${phaseDuration}ms`,
@@ -210,7 +210,10 @@ const skipBreathing = () => {
 }
 
 onMounted(() => {
-  startBreathing()
+  // 先让圆以初始大小画出一帧，再进入吸气，否则首帧直接跳到最大值、过渡不会启动
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => startBreathing())
+  })
 })
 
 onUnmounted(() => {
