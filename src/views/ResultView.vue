@@ -8,7 +8,7 @@
 
     <div class="mb-5 grid w-full max-w-md grid-cols-1 gap-3">
       <button
-        @click="selectOutcome('resisted')"
+        @click="selectOutcome('resisted', $event)"
         class="card card-hover relative flex items-center gap-4 overflow-visible p-5 text-left"
         :class="selectedOutcome === 'resisted' ? '!border-primary-400 !bg-primary-50' : ''"
       >
@@ -21,19 +21,6 @@
         <span class="min-w-0">
           <span class="block text-[15px] font-semibold text-calm-900">我扛住了</span>
           <span class="mt-0.5 block text-[12px] text-calm-500">冲动过去了，我没有屈服</span>
-        </span>
-
-        <span
-          v-if="bursting"
-          class="pointer-events-none absolute left-1/2 top-1/2"
-          aria-hidden="true"
-        >
-          <span
-            v-for="(p, i) in particles"
-            :key="i"
-            class="confetti"
-            :style="{ '--x': p.x + 'px', '--y': p.y + 'px', background: p.c }"
-          ></span>
         </span>
       </button>
 
@@ -106,6 +93,38 @@
     >
       完成记录
     </button>
+
+    <!-- 全屏庆祝散花 -->
+    <Teleport to="body">
+      <div v-if="bursting" class="pointer-events-none fixed inset-0 z-[60]" aria-hidden="true">
+        <span
+          class="burst-ring"
+          :style="{ left: burstOrigin.x + 'px', top: burstOrigin.y + 'px' }"
+        ></span>
+        <span
+          class="burst-ring burst-ring--delay"
+          :style="{ left: burstOrigin.x + 'px', top: burstOrigin.y + 'px' }"
+        ></span>
+        <span
+          v-for="(p, i) in particles"
+          :key="i"
+          class="confetti"
+          :style="{
+            left: burstOrigin.x + 'px',
+            top: burstOrigin.y + 'px',
+            width: p.w + 'px',
+            height: p.h + 'px',
+            borderRadius: p.radius,
+            background: p.c,
+            '--x': p.x + 'px',
+            '--y': p.y + 'px',
+            '--rot': p.rot + 'deg',
+            animationDuration: p.dur + 's',
+            animationDelay: p.delay + 's'
+          }"
+        ></span>
+      </div>
+    </Teleport>
 
     <Teleport to="body">
     <!-- 任务选择：底部抽屉 -->
@@ -268,26 +287,65 @@ const route = useRoute()
 const store = useUrgeStore()
 const selectedOutcome = ref<Outcome>(null)
 const bursting = ref(false)
-const particles = ref<Array<{ x: number; y: number; c: string }>>([])
+const burstOrigin = ref({ x: 0, y: 0 })
+const particles = ref<
+  Array<{
+    x: number
+    y: number
+    w: number
+    h: number
+    radius: string
+    c: string
+    delay: number
+    dur: number
+    rot: number
+  }>
+>([])
 let burstTimer: ReturnType<typeof setTimeout> | null = null
 
-const burstColors = ['#1b5f4b', '#9a5f41', '#56af93', '#d3a184']
+const burstColors = ['#1b5f4b', '#2f8f73', '#56af93', '#9a5f41', '#d3a184', '#8acbb4']
 
-const triggerBurst = () => {
-  particles.value = Array.from({ length: 16 }, (_, i) => {
-    const angle = (Math.PI * 2 * i) / 16 + Math.random() * 0.5
-    const distance = 44 + Math.random() * 34
+const triggerBurst = (event?: MouseEvent) => {
+  const target = event?.currentTarget as HTMLElement | undefined
+  const rect = target?.getBoundingClientRect()
+  burstOrigin.value = rect
+    ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+
+  particles.value = Array.from({ length: 110 }, (_, i) => {
+    const angle = Math.random() * Math.PI * 2
+    const distance = 90 + Math.random() * 270
+    const size = 5 + Math.random() * 8
+    const shape = i % 4
+    let w = size
+    let h = size
+    let radius = '2px'
+    if (shape === 0) {
+      radius = '50%'
+    } else if (shape === 2) {
+      w = size * 2.4
+      h = Math.max(2, size * 0.32)
+    } else if (shape === 3) {
+      w = Math.max(2, size * 0.32)
+      h = size * 2.4
+    }
     return {
       x: Math.cos(angle) * distance,
-      y: Math.sin(angle) * distance - 8,
-      c: burstColors[i % burstColors.length]
+      y: Math.sin(angle) * distance * 0.85 - 40,
+      w,
+      h,
+      radius,
+      c: burstColors[i % burstColors.length],
+      delay: Math.random() * 0.18,
+      dur: 1.2 + Math.random() * 0.9,
+      rot: (Math.random() - 0.5) * 1080
     }
   })
   bursting.value = true
   if (burstTimer) clearTimeout(burstTimer)
   burstTimer = setTimeout(() => {
     bursting.value = false
-  }, 720)
+  }, 3200)
 }
 const selectedTaskId = ref<string | undefined>(undefined)
 const showTaskSelection = ref(false)
@@ -313,9 +371,9 @@ onMounted(() => {
   if (firstDontWant) selectedTaskId.value = firstDontWant.id
 })
 
-const selectOutcome = (outcome: 'resisted' | 'relapsed') => {
+const selectOutcome = (outcome: 'resisted' | 'relapsed', event?: MouseEvent) => {
   selectedOutcome.value = outcome
-  if (outcome === 'resisted') triggerBurst()
+  if (outcome === 'resisted') triggerBurst(event)
 }
 
 const selectTask = (taskId: string) => {
@@ -359,25 +417,55 @@ const completeIntervention = () => {
 <style scoped>
 .confetti {
   position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  animation: confetti-burst 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  animation-name: confetti-fly;
+  animation-timing-function: cubic-bezier(0.15, 0.72, 0.3, 1);
+  animation-fill-mode: forwards;
 }
 
-@keyframes confetti-burst {
-  from {
+@keyframes confetti-fly {
+  0% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--rot))
+      scale(0.55);
+  }
+}
+
+.burst-ring {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  border: 2px solid rgba(47, 143, 115, 0.5);
+  animation: burst-ring-out 0.85s cubic-bezier(0.15, 0.72, 0.3, 1) forwards;
+}
+
+.burst-ring--delay {
+  animation-delay: 0.1s;
+  border-color: rgba(154, 95, 65, 0.4);
+}
+
+@keyframes burst-ring-out {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(0.5) rotate(160deg);
+    transform: scale(8);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .confetti {
+  .confetti,
+  .burst-ring {
     display: none;
   }
 }
