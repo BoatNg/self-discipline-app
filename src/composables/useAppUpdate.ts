@@ -16,17 +16,18 @@ export function useAppUpdate() {
   const checkForUpdate = async () => {
     if (status.value === 'checking' || status.value === 'updating') return
 
+    status.value = 'checking'
+
+    // 没有 Service Worker（开发环境、或还没装成 PWA）：直接刷新页面拿最新内容
     if (!('serviceWorker' in navigator)) {
-      status.value = 'unsupported'
+      window.location.reload()
       return
     }
-
-    status.value = 'checking'
 
     try {
       const registration = await navigator.serviceWorker.getRegistration()
       if (!registration) {
-        status.value = 'unsupported'
+        window.location.reload()
         return
       }
 
@@ -78,8 +79,6 @@ export function useAppUpdate() {
         return '已是最新版本'
       case 'updating':
         return '发现新版本，正在切换'
-      case 'unsupported':
-        return '当前不是安装版，或浏览器不支持'
       case 'error':
         return '检查失败，请确认网络后重试'
       default:
