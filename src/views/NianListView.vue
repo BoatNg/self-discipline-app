@@ -36,7 +36,7 @@
       >
         <div class="mb-2 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <span class="text-[15px]">{{ moodIcon(nian.mood) }}</span>
+            <MoodIcon :mood="nian.mood" :size="15" class="text-calm-400" />
             <span class="text-[11px] text-calm-400">{{ formatDate(nian.timestamp) }}</span>
           </div>
           <button
@@ -76,23 +76,14 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import diaryImg from '@/assets/illustrations/diary.svg'
+import MoodIcon from '@/components/MoodIcon.vue'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import type { NianMood, Nian } from '@/types'
+import type { Nian } from '@/types'
 
 const router = useRouter()
 const store = useUrgeStore()
 
-const moodIcon = (mood: NianMood): string => {
-  const map: Record<NianMood, string> = {
-    calm: '😌',
-    happy: '😊',
-    neutral: '😐',
-    anxious: '😰',
-    sad: '😢',
-    angry: '😤'
-  }
-  return map[mood] || '😐'
-}
+
 
 const formatDate = (ts: number): string => {
   const d = new Date(ts)

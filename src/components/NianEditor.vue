@@ -127,12 +127,11 @@
           :title="m.label"
           :aria-label="m.label"
         >
-          <span
-            class="leading-none transition-transform"
-            :class="selectedMood === m.value ? 'scale-110 text-[19px]' : 'text-[17px]'"
-          >
-            {{ m.icon }}
-          </span>
+          <MoodIcon
+            :mood="m.value"
+            :size="selectedMood === m.value ? 20 : 18"
+            :class="selectedMood === m.value ? 'text-primary-800' : 'text-calm-500'"
+          />
         </button>
       </div>
     </div>
@@ -146,6 +145,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
+import MoodIcon from './MoodIcon.vue'
 import type { NianMood } from '@/types'
 
 const props = defineProps<{
@@ -182,13 +182,13 @@ const tagInput = ref('')
 let syncingFromParent = false
 let applyingExternalContent = false
 
-const moodOptions = [
-  { value: 'calm' as NianMood, label: '平静', icon: '😌' },
-  { value: 'happy' as NianMood, label: '开心', icon: '😊' },
-  { value: 'neutral' as NianMood, label: '一般', icon: '😐' },
-  { value: 'anxious' as NianMood, label: '焦虑', icon: '😰' },
-  { value: 'sad' as NianMood, label: '难过', icon: '😢' },
-  { value: 'angry' as NianMood, label: '生气', icon: '😤' }
+const moodOptions: Array<{ value: NianMood; label: string }> = [
+  { value: 'calm', label: '平静' },
+  { value: 'happy', label: '开心' },
+  { value: 'neutral', label: '一般' },
+  { value: 'anxious', label: '焦虑' },
+  { value: 'sad', label: '难过' },
+  { value: 'angry', label: '生气' }
 ]
 
 watch(selectedMood, (v) => {
