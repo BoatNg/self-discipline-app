@@ -156,12 +156,15 @@ const currentTitle = computed(() => {
   return (route.meta.title as string) || '一念'
 })
 
+// 写作页有自己的顶栏，隐藏全局 header 与底部导航，减少干扰
+const isWriting = computed(() => route.name === 'nian-detail')
+
 const showHeader = computed(() => {
-  return !store.isInIntervention && route.name !== 'intervention'
+  return !store.isInIntervention && route.name !== 'intervention' && !isWriting.value
 })
 
 const showNavigation = computed(() => {
-  return !store.isInIntervention && route.name !== 'intervention'
+  return !store.isInIntervention && route.name !== 'intervention' && !isWriting.value
 })
 
 const navigationItems = computed(() => {

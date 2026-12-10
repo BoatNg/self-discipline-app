@@ -1,6 +1,6 @@
 <template>
-  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-200px)]">
-    <div class="mb-4 flex items-center justify-between gap-4">
+  <div class="animate-page-enter flex min-h-[calc(100vh-120px)] flex-col">
+    <div class="mb-3 flex items-center justify-between gap-4 border-b border-calm-200/80 pb-3">
       <button
         @click="goBack"
         class="-ml-2 flex min-h-[44px] items-center gap-1.5 px-2 text-[14px] text-calm-500 transition-colors hover:text-calm-800"

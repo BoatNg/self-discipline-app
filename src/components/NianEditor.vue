@@ -2,72 +2,58 @@
   <div class="nian-editor flex min-h-0 flex-1 flex-col">
     <div
       v-if="showToolbar"
-      class="flex items-center gap-1 border-b border-calm-200 bg-white p-2 flex-wrap"
+      class="flex items-center gap-0.5 border-b border-calm-200 bg-white px-2 py-1.5"
     >
       <button
         @click="toggleBold"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 font-bold text-sm"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('bold') }"
+        aria-label="加粗"
+        class="flex h-8 w-8 items-center justify-center rounded-md text-[13px] font-bold transition-colors"
+        :class="editor?.isActive('bold') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
         B
       </button>
       <button
         @click="toggleItalic"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 italic text-sm"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('italic') }"
+        aria-label="斜体"
+        class="flex h-8 w-8 items-center justify-center rounded-md text-[13px] italic transition-colors"
+        :class="editor?.isActive('italic') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
         I
       </button>
-      <div class="w-px h-6 bg-calm-200 mx-1"></div>
+
+      <div class="mx-1 h-4 w-px bg-calm-200"></div>
+
       <button
         @click="toggleBulletList"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-sm"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('bulletList') }"
+        aria-label="列表"
+        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+        :class="editor?.isActive('bulletList') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
-        •
-      </button>
-      <button
-        @click="toggleOrderedList"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-sm"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('orderedList') }"
-      >
-        1.
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <circle cx="5" cy="7" r="1.4" fill="currentColor" stroke="none" />
+          <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+          <circle cx="5" cy="17" r="1.4" fill="currentColor" stroke="none" />
+          <path d="M9.5 7h10M9.5 12h10M9.5 17h10" />
+        </svg>
       </button>
       <button
         @click="toggleBlockquote"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-sm"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('blockquote') }"
+        aria-label="引用"
+        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+        :class="editor?.isActive('blockquote') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
-        ❝
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 7c-2.5.8-4 2.8-4 5.5V17h4v-4H6.5c0-1.8.8-3 2.5-3.6V7Z" />
+          <path d="M18 7c-2.5.8-4 2.8-4 5.5V17h4v-4h-2.5c0-1.8.8-3 2.5-3.6V7Z" />
+        </svg>
       </button>
-      <div class="w-px h-6 bg-calm-200 mx-1"></div>
-      <button
-        @click="toggleHeading(1)"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-xs font-bold"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('heading', { level: 1 }) }"
-      >
-        H1
-      </button>
-      <button
-        @click="toggleHeading(2)"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-xs font-bold"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('heading', { level: 2 }) }"
-      >
-        H2
-      </button>
-      <button
-        @click="toggleHeading(3)"
-        class="w-8 h-8 flex items-center justify-center rounded hover:bg-calm-100 text-calm-700 text-xs font-bold"
-        :class="{ 'bg-primary-50 text-primary-700': editor?.isActive('heading', { level: 3 }) }"
-      >
-        H3
-      </button>
+
       <div class="flex-1"></div>
-      <span class="text-xs text-calm-400">{{ wordCount }} 字</span>
+      <span class="pr-1 text-[11px] tabular-nums text-calm-400">{{ wordCount }} 字</span>
     </div>
     <editor-content
       :editor="editor"
-      class="prose prose-sm min-h-[180px] max-w-none flex-1 p-5 focus:outline-none"
+      class="prose min-h-[180px] max-w-none flex-1 px-5 py-4 text-[16px] leading-[1.85] focus:outline-none"
       :class="{ 'rounded-xl border border-calm-200': !showToolbar }"
     />
     <div v-if="showFooter" class="flex items-center gap-2 border-t border-calm-200 bg-white px-3 py-2">
@@ -250,10 +236,7 @@ const removeTag = (tag: string) => {
 const toggleBold = () => editor.value?.chain().focus().toggleBold().run()
 const toggleItalic = () => editor.value?.chain().focus().toggleItalic().run()
 const toggleBulletList = () => editor.value?.chain().focus().toggleBulletList().run()
-const toggleOrderedList = () => editor.value?.chain().focus().toggleOrderedList().run()
 const toggleBlockquote = () => editor.value?.chain().focus().toggleBlockquote().run()
-const toggleHeading = (level: 1 | 2 | 3) =>
-  editor.value?.chain().focus().toggleHeading({ level }).run()
 
 onBeforeUnmount(() => {
   editor.value?.destroy()
