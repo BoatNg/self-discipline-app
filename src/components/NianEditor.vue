@@ -2,12 +2,41 @@
   <div class="nian-editor flex min-h-0 flex-1 flex-col">
     <div
       v-if="showToolbar"
-      class="flex items-center gap-0.5 border-b border-calm-200 bg-white px-2 py-1.5"
+      class="flex items-center gap-1 border-b border-calm-200/70 bg-white px-2.5 py-1.5"
     >
+      <div ref="blockMenuRef" class="relative">
+        <button
+          @click="showBlockMenu = !showBlockMenu"
+          aria-label="插入内容块"
+          class="flex h-7 w-7 items-center justify-center rounded-md text-[15px] leading-none transition-colors"
+          :class="showBlockMenu ? 'bg-calm-100 text-calm-800' : 'text-calm-600 hover:bg-calm-100'"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+
+        <div
+          v-if="showBlockMenu"
+          class="absolute left-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-calm-200 bg-white py-1 shadow-[0_8px_24px_rgba(16,24,40,0.10)]"
+        >
+          <button
+            v-for="item in blockMenuItems"
+            :key="item.label"
+            @click="runBlockItem(item.run)"
+            class="flex w-full items-center justify-between px-3 py-2 text-[13px] text-calm-700 transition-colors hover:bg-calm-50"
+          >
+            <span>{{ item.label }}</span>
+            <span class="text-[11px] text-calm-400">{{ item.hint }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-0.5 rounded-lg bg-calm-50 p-0.5">
       <button
         @click="toggleBold"
         aria-label="加粗"
-        class="flex h-8 w-8 items-center justify-center rounded-md text-[13px] font-bold transition-colors"
+        class="flex h-7 w-7 items-center justify-center rounded-md text-[13px] font-bold transition-colors"
         :class="editor?.isActive('bold') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
         B
@@ -15,18 +44,19 @@
       <button
         @click="toggleItalic"
         aria-label="斜体"
-        class="flex h-8 w-8 items-center justify-center rounded-md text-[13px] italic transition-colors"
+        class="flex h-7 w-7 items-center justify-center rounded-md text-[13px] italic transition-colors"
         :class="editor?.isActive('italic') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
         I
       </button>
 
-      <div class="mx-1 h-4 w-px bg-calm-200"></div>
+      </div>
 
+      <div class="ml-1 flex items-center gap-0.5 rounded-lg bg-calm-50 p-0.5">
       <button
         @click="toggleBulletList"
         aria-label="列表"
-        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
         :class="editor?.isActive('bulletList') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
@@ -39,7 +69,7 @@
       <button
         @click="toggleBlockquote"
         aria-label="引用"
-        class="flex h-8 w-8 items-center justify-center rounded-md transition-colors"
+        class="flex h-7 w-7 items-center justify-center rounded-md transition-colors"
         :class="editor?.isActive('blockquote') ? 'bg-primary-50 text-primary-700' : 'text-calm-600 hover:bg-calm-100'"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -48,12 +78,14 @@
         </svg>
       </button>
 
+      </div>
+
       <div class="flex-1"></div>
       <span class="pr-1 text-[11px] tabular-nums text-calm-400">{{ wordCount }} 字</span>
     </div>
     <editor-content
       :editor="editor"
-      class="prose min-h-[180px] max-w-none flex-1 px-5 py-4 text-[16px] leading-[1.85] focus:outline-none"
+      class="prose min-h-[200px] max-w-none flex-1 px-6 py-5 text-[16px] leading-[1.9] focus:outline-none"
       :class="{ 'rounded-xl border border-calm-200': !showToolbar }"
     />
     <div v-if="showFooter" class="flex items-center gap-2 border-t border-calm-200 bg-white px-3 py-2">
@@ -83,6 +115,8 @@
         </span>
       </div>
 
+      <div class="mx-1 h-5 w-px shrink-0 bg-calm-200"></div>
+
       <div class="flex shrink-0 items-center">
         <button
           v-for="m in moodOptions"
@@ -106,11 +140,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed, onBeforeUnmount } from 'vue'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
 import type { NianMood } from '@/types'
 
 const props = defineProps<{
@@ -129,6 +164,16 @@ const emit = defineEmits<{
 }>()
 
 const selectedMood = ref<NianMood>(props.mood || 'neutral')
+const showBlockMenu = ref(false)
+const blockMenuRef = ref<HTMLElement | null>(null)
+
+const onDocumentClick = (event: MouseEvent) => {
+  if (!showBlockMenu.value) return
+  const target = event.target as Node
+  if (blockMenuRef.value && !blockMenuRef.value.contains(target)) showBlockMenu.value = false
+}
+
+onMounted(() => document.addEventListener('click', onDocumentClick))
 const localTags = ref<string[]>(props.tags ? [...props.tags] : [])
 const tagInput = ref('')
 
@@ -166,11 +211,13 @@ const editor = useEditor({
   extensions: [
     StarterKit,
     Placeholder.configure({
-      placeholder: props.placeholder || '记录下此刻的感悟……'
+      placeholder: props.placeholder || '写下此刻的念头、忍住的一次，或一句反思……'
     }),
     CharacterCount.configure({
       limit: 5000
-    })
+    }),
+    TaskList,
+    TaskItem.configure({ nested: true })
   ],
   onUpdate: ({ editor }) => {
     if (applyingExternalContent) return
@@ -237,8 +284,25 @@ const toggleBold = () => editor.value?.chain().focus().toggleBold().run()
 const toggleItalic = () => editor.value?.chain().focus().toggleItalic().run()
 const toggleBulletList = () => editor.value?.chain().focus().toggleBulletList().run()
 const toggleBlockquote = () => editor.value?.chain().focus().toggleBlockquote().run()
+const toggleTaskList = () => editor.value?.chain().focus().toggleTaskList().run()
+const toggleCodeBlock = () => editor.value?.chain().focus().toggleCodeBlock().run()
+const insertDivider = () => editor.value?.chain().focus().setHorizontalRule().run()
+const insertHeading = () => editor.value?.chain().focus().toggleHeading({ level: 2 }).run()
+
+const blockMenuItems = [
+  { label: '标题', hint: 'H2', run: insertHeading },
+  { label: '待办清单', hint: '☑', run: toggleTaskList },
+  { label: '代码块', hint: '</>', run: toggleCodeBlock },
+  { label: '分割线', hint: '—', run: insertDivider }
+]
+
+const runBlockItem = (run: () => void) => {
+  showBlockMenu.value = false
+  run()
+}
 
 onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocumentClick)
   editor.value?.destroy()
 })
 </script>
@@ -310,6 +374,34 @@ onBeforeUnmount(() => {
 .nian-editor :deep(.ProseMirror em) {
   font-style: italic;
 }
+.nian-editor :deep(.ProseMirror ul[data-type='taskList']) {
+  list-style: none;
+  padding-left: 0.15rem;
+}
+
+.nian-editor :deep(.ProseMirror ul[data-type='taskList'] li) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.nian-editor :deep(.ProseMirror ul[data-type='taskList'] li > label) {
+  margin-top: 0.42em;
+  flex: none;
+}
+
+.nian-editor :deep(.ProseMirror ul[data-type='taskList'] input[type='checkbox']) {
+  width: 15px;
+  height: 15px;
+  accent-color: #2f8f73;
+}
+
+.nian-editor :deep(.ProseMirror hr) {
+  margin: 1.4em 0;
+  border: 0;
+  border-top: 1px solid #e3e6e4;
+}
+
 .scrollbar-none {
   scrollbar-width: none;
 }
