@@ -1,6 +1,6 @@
 <template>
   <span class="select-none leading-none" :style="{ fontSize: `${size}px` }" aria-hidden="true">
-    {{ ICONS[mood] }}
+    {{ ICONS[mood] ?? '' }}
   </span>
 </template>
 
@@ -15,6 +15,7 @@ withDefaults(defineProps<{ mood: NianMood; size?: number }>(), {
 const ICONS: Record<NianMood, string> = {
   calm: '🍃',
   happy: '💃',
+  gentle: '🌸',
   neutral: '⛅',
   anxious: '🌀',
   sad: '🌧️',

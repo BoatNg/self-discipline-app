@@ -112,7 +112,7 @@ export interface DumpOption {
   text: string
 }
 
-export type NianMood = 'calm' | 'happy' | 'sad' | 'angry' | 'anxious' | 'neutral'
+export type NianMood = 'calm' | 'happy' | 'gentle' | 'neutral' | 'anxious' | 'sad' | 'angry'
 
 export interface Nian {
   id: string

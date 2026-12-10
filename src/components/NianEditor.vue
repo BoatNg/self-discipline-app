@@ -185,6 +185,7 @@ let applyingExternalContent = false
 const moodOptions: Array<{ value: NianMood; label: string }> = [
   { value: 'calm', label: '平静' },
   { value: 'happy', label: '开心' },
+  { value: 'gentle', label: '温柔' },
   { value: 'neutral', label: '一般' },
   { value: 'anxious', label: '焦虑' },
   { value: 'sad', label: '难过' },
