@@ -70,38 +70,46 @@
       class="prose prose-sm max-w-none p-5 min-h-[220px] focus:outline-none"
       :class="{ 'rounded-xl border border-calm-200': !showToolbar }"
     />
-    <div
-      v-if="showFooter"
-      class="flex items-center gap-2 border-t border-calm-200 bg-white p-3"
-    >
-      <div class="flex items-center gap-1 flex-1">
+    <div v-if="showFooter" class="space-y-2 border-t border-calm-200 bg-white p-3">
+      <!-- 标签一行，标签多了自动换行 -->
+      <div class="flex flex-wrap items-center gap-2">
         <input
           v-model="tagInput"
           @keydown.enter.prevent="addTag"
           placeholder="添加标签..."
-          class="w-36 rounded-full border border-calm-300 px-3 py-2 text-[13px] focus:outline-none focus:border-primary-500"
+          class="w-32 shrink-0 rounded-full border border-calm-300 px-3 py-2 text-[13px] focus:border-primary-500 focus:outline-none"
         />
         <button
           v-if="tagInput"
           @click="addTag"
-          class="px-2 py-1 text-xs text-primary-600 hover:bg-primary-50 rounded"
+          class="shrink-0 rounded px-2 py-1 text-[12px] text-primary-600 hover:bg-primary-50"
         >
           添加
         </button>
+        <span
+          v-for="tag in tags"
+          :key="tag"
+          class="inline-flex items-center gap-1 rounded-full bg-calm-200 px-2.5 py-1 text-[12px] text-calm-700"
+        >
+          #{{ tag }}
+          <button @click="removeTag(tag)" class="ml-0.5 text-calm-400 hover:text-calm-600">
+            &times;
+          </button>
+        </span>
       </div>
-      <div v-for="tag in tags" :key="tag"
-        class="inline-flex items-center gap-1 px-2.5 py-1 bg-calm-200 text-calm-700 rounded-full text-xs">
-        #{{ tag }}
-        <button @click="removeTag(tag)" class="text-calm-400 hover:text-calm-600 ml-0.5">&times;</button>
-      </div>
-      <div class="w-px h-6 bg-calm-200 mx-1"></div>
-      <div class="flex items-center gap-1">
+
+      <!-- 表情单独一行，窄屏可横向滑动 -->
+      <div class="-mx-1 flex items-center gap-1 overflow-x-auto px-1 pb-0.5 scrollbar-none">
         <button
           v-for="m in moodOptions"
           :key="m.value"
           @click="selectedMood = m.value"
-          class="w-9 h-9 flex items-center justify-center rounded-full transition-all leading-none"
-          :class="selectedMood === m.value ? 'bg-primary-50 ring-1 ring-primary-300' : 'hover:bg-calm-100'"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full leading-none transition-all"
+          :class="
+            selectedMood === m.value
+              ? 'bg-primary-50 ring-1 ring-primary-300'
+              : 'hover:bg-calm-100'
+          "
           :title="m.label"
         >
           <span class="text-lg leading-none">{{ m.icon }}</span>
@@ -318,5 +326,12 @@ onBeforeUnmount(() => {
 
 .nian-editor :deep(.ProseMirror em) {
   font-style: italic;
+}
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 </style>
