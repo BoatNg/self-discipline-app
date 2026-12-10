@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-[calc(100vh-160px)] flex-col">
+  <div class="flex min-h-[calc(100dvh-160px)] flex-col">
     <div class="mb-5">
       <p class="eyebrow">倾诉</p>
       <h2 class="mt-1.5 text-[20px] font-semibold tracking-tight text-calm-900">
@@ -58,7 +58,9 @@
       </div>
     </div>
 
-    <div class="mt-auto w-full max-w-md pt-6">
+    <div
+      class="mt-auto w-full max-w-md pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
+    >
       <button :disabled="!canSubmit" @click="finish" class="btn-primary w-full">完成</button>
     </div>
 
