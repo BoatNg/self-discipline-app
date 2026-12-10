@@ -49,7 +49,7 @@
           <button
             v-for="item in recentInputs"
             :key="item"
-            @click="text = item"
+            @click="appendText(item)"
             class="max-w-full truncate rounded-full border border-calm-200 bg-white px-3 py-1.5 text-[12px] text-calm-600 transition-colors hover:border-primary-300 hover:text-primary-700"
           >
             {{ item }}
@@ -175,8 +175,19 @@ const selectedOptions = ref<string[]>([])
 const showPicker = ref(false)
 const showManager = ref(false)
 
-const recentInputs = computed(() => store.recentDumpInputs.slice(0, 3))
+const recentInputs = computed(() => store.recentDumpInputs.slice(0, 5))
 const canSubmit = computed(() => text.value.trim().length > 0)
+
+// 点「最近」是追加到输入框，不覆盖已写的内容
+const appendText = (value: string) => {
+  const current = text.value.trim()
+  if (!current) {
+    text.value = value.slice(0, 60)
+    return
+  }
+  if (current.includes(value)) return
+  text.value = `${current} | ${value}`.slice(0, 60)
+}
 
 const toggleOption = (optionId: string) => {
   const index = selectedOptions.value.indexOf(optionId)
