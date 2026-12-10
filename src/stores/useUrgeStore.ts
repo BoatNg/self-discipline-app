@@ -70,6 +70,7 @@ export const useUrgeStore = defineStore(
     const urgeLogs = ref<UrgeLog[]>([])
     const checkInRecords = ref<CheckInRecord[]>([]) // 新增：打卡记录
     const dumpOptions = ref<DumpOption[]>([...DEFAULT_DUMP_OPTIONS]) // 倾诉选项
+    const recentDumpInputs = ref<string[]>([]) // 最近三次倾诉输入
     const nians = ref<Nian[]>([])
 
     const sortedNians = computed(() => {
@@ -581,6 +582,16 @@ export const useUrgeStore = defineStore(
       dumpOptions.value = [...DEFAULT_DUMP_OPTIONS]
     }
 
+    // 记住最近三次倾诉输入（去重，最新在前）
+    const rememberDumpInput = (text: string) => {
+      const value = text.trim()
+      if (!value) return
+      recentDumpInputs.value = [value, ...recentDumpInputs.value.filter((t) => t !== value)].slice(
+        0,
+        3
+      )
+    }
+
     const addNian = (content: string, mood: NianMood = 'neutral', tags: string[] = []) => {
       const nian: Nian = {
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
@@ -614,6 +625,7 @@ export const useUrgeStore = defineStore(
       urgeLogs,
       checkInRecords,
       dumpOptions,
+      recentDumpInputs,
       currentInterventionType,
       isInIntervention,
       currentInterventionStartTime,
@@ -646,6 +658,7 @@ export const useUrgeStore = defineStore(
       markInterventionCompleted,
       setTriggerReason,
       setCognitiveTag,
+      rememberDumpInput,
       setEmotionTag,
       setEmotionIntensity,
       completeIntervention,
@@ -679,7 +692,7 @@ export const useUrgeStore = defineStore(
   {
     persist: {
       key: 'self-discipline-app-store',
-      paths: ['tasks', 'urgeLogs', 'checkInRecords', 'nians']
+      paths: ['tasks', 'urgeLogs', 'checkInRecords', 'nians', 'dumpOptions', 'recentDumpInputs']
     }
   }
 )
