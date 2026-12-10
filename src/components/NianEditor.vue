@@ -129,8 +129,8 @@
         >
           <MoodIcon
             :mood="m.value"
-            :size="selectedMood === m.value ? 20 : 18"
-            :class="selectedMood === m.value ? 'text-primary-800' : 'text-calm-500'"
+            :size="selectedMood === m.value ? 19 : 17"
+            class="transition-transform"
           />
         </button>
       </div>

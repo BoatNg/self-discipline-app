@@ -36,7 +36,7 @@
       >
         <div class="mb-2 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <MoodIcon :mood="nian.mood" :size="15" class="text-calm-400" />
+            <MoodIcon :mood="nian.mood" :size="15" />
             <span class="text-[11px] text-calm-400">{{ formatDate(nian.timestamp) }}</span>
           </div>
           <button

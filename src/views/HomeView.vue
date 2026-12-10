@@ -177,7 +177,7 @@
           class="card card-hover cursor-pointer p-4"
         >
           <div class="mb-1.5 flex items-center gap-2">
-            <MoodIcon :mood="nian.mood" :size="15" class="text-calm-400" />
+            <MoodIcon :mood="nian.mood" :size="15" />
             <span class="text-[11px] text-calm-400">{{ formatDate(nian.timestamp) }}</span>
           </div>
           <div
