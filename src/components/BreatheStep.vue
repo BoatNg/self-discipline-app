@@ -38,18 +38,17 @@
             }"
           ></div>
           <div class="absolute flex flex-col items-center">
-            <template v-if="!isCompleted">
-              <span class="text-[12px] font-medium tracking-[0.08em] text-primary-700">
-                {{ breathePhase }}
+            <transition name="phase-fade" mode="out-in">
+              <div v-if="!isCompleted" :key="breathePhase" class="flex flex-col items-center">
+                <span class="text-[19px] font-semibold tracking-[0.1em] text-primary-800">
+                  {{ breathePhase }}
+                </span>
+                <span class="mt-1.5 text-[12px] text-primary-600/80">{{ phaseHint }}</span>
+              </div>
+              <span v-else key="done" class="text-[15px] font-semibold text-primary-700">
+                完成
               </span>
-              <span
-                class="mt-0.5 text-[34px] font-semibold tracking-tight text-primary-900 tabular-nums"
-              >
-                {{ countdown }}
-              </span>
-              <span class="text-[11px] text-primary-600">秒</span>
-            </template>
-            <span v-else class="text-[15px] font-semibold text-primary-700">完成</span>
+            </transition>
           </div>
         </div>
 
@@ -59,7 +58,7 @@
             <div
               v-for="(phase, index) in ['吸气', '屏息', '呼气']"
               :key="index"
-              class="w-3 h-3 rounded-full transition-all duration-300"
+              class="h-2.5 w-2.5 rounded-full transition-all duration-500"
               :class="
                 breathePhase === phase
                   ? 'bg-primary-500 scale-125'
@@ -76,8 +75,8 @@
     <!-- 提示文字 - 更靠近主内容 -->
     <div class=" mb-6 max-w-md text-center px-4">
       <div class="rounded-2xl border border-calm-200 bg-white p-5">
-        <p class="mb-2 text-[14px] font-medium text-calm-700">专注当下</p>
-        <p class="text-[13px] leading-relaxed text-calm-500">观察呼吸的自然节奏，让注意力停留在此时此刻。</p>
+        <p class="mb-2 text-[14px] font-medium text-calm-700">不用数数</p>
+        <p class="text-[13px] leading-relaxed text-calm-500">跟着圆的起伏呼吸就好，慢一点也没关系。</p>
       </div>
     </div>
 
@@ -92,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, inject } from 'vue'
+import { ref, computed, onMounted, onUnmounted, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 
@@ -108,6 +107,12 @@ const countdown = ref(3)
 const breatheTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 const phaseTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 const isCompleted = ref(false)
+
+const phaseHint = computed(() => {
+  if (breathePhase.value === '吸气') return '慢慢吸气'
+  if (breathePhase.value === '屏息') return '轻轻停住'
+  return '缓缓呼出'
+})
 // 呼吸圆环的缩放：吸气放大、屏息保持、呼气缩小
 const phaseScale = ref(1)
 const phaseDuration = ref(4000)
@@ -337,5 +342,22 @@ onUnmounted(() => {
 /* 模糊背景效果 */
 .backdrop-blur-sm {
   backdrop-filter: blur(8px);
+}
+
+.phase-fade-enter-active,
+.phase-fade-leave-active {
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease;
+}
+
+.phase-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.phase-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
 }
 </style>
