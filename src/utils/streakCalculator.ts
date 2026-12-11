@@ -256,18 +256,26 @@ export function getTaskProgresses(
   taskName: string
   taskType: TaskType
   streakDays: number
+  targetDays: number
   isEnabled: boolean
 }[] {
   return tasks
     .filter((task) => task.isEnabled)
     .map((task) => {
       const streak = calculateTaskStreak(task, referenceDate, urgeLogs, checkInRecords)
+      const start = new Date(task.startDate)
+      const end = new Date(task.endDate)
+      start.setHours(0, 0, 0, 0)
+      end.setHours(0, 0, 0, 0)
+      // 起止日期都算在内，至少 1 天
+      const targetDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1)
 
       return {
         taskId: task.id,
         taskName: task.name,
         taskType: task.type,
         streakDays: streak,
+        targetDays,
         isEnabled: task.isEnabled
       }
     })

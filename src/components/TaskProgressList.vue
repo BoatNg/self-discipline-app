@@ -89,16 +89,17 @@
 
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between text-[11px] text-calm-400">
-            <span>{{ getStageLabel(progress.streakDays) }}</span>
-            <span v-if="getStageRemaining(progress.streakDays) > 0">
-              还差 {{ getStageRemaining(progress.streakDays) }} 天
+            <span>本次任务共 {{ progress.targetDays }} 天</span>
+            <span v-if="progress.streakDays < progress.targetDays">
+              还差 {{ progress.targetDays - progress.streakDays }} 天
             </span>
+            <span v-else>已完成计划</span>
           </div>
           <div class="h-1 overflow-hidden rounded-full bg-calm-100">
             <div
               class="h-full rounded-full transition-all duration-500"
-              :class="getProgressBarClass(progress.streakDays)"
-              :style="{ width: getProgressWidth(progress.streakDays) }"
+              :class="getProgressBarClass(progress.streakDays, progress.targetDays)"
+              :style="{ width: getProgressWidth(progress.streakDays, progress.targetDays) }"
             ></div>
           </div>
         </div>
@@ -130,40 +131,16 @@ const getStreakNumberClass = (streakDays: number) => {
   return 'text-calm-900'
 }
 
-const getProgressBarClass = (streakDays: number) => {
-  if (streakDays >= 30) return 'bg-clay-500'
-  if (streakDays >= 7) return 'bg-primary-500'
+const getProgressBarClass = (streakDays: number, targetDays: number) => {
+  const percentage = targetDays > 0 ? streakDays / targetDays : 0
+  if (percentage >= 1) return 'bg-clay-500'
+  if (percentage >= 0.4) return 'bg-primary-500'
   return 'bg-calm-400'
 }
 
-// 里程碑：每达到一个节点，进度条重新走满一次
-const STAGES = [7, 30, 100]
-
-const getStage = (streakDays: number) => {
-  const days = Math.max(0, streakDays)
-  if (days <= STAGES[0]) return { floor: 0, target: STAGES[0] }
-  if (days <= STAGES[1]) return { floor: STAGES[0], target: STAGES[1] }
-  if (days <= STAGES[2]) return { floor: STAGES[1], target: STAGES[2] }
-  return null
-}
-
-const getProgressWidth = (streakDays: number) => {
-  const stage = getStage(streakDays)
-  if (!stage) return '100%'
-  const percentage = ((streakDays - stage.floor) / (stage.target - stage.floor)) * 100
+const getProgressWidth = (streakDays: number, targetDays: number) => {
+  const percentage = targetDays > 0 ? (streakDays / targetDays) * 100 : 0
   return `${Math.max(0, Math.min(percentage, 100))}%`
-}
-
-const getStageLabel = (streakDays: number) => {
-  if (streakDays > 100) return '已过 100 天'
-  if (STAGES.includes(streakDays)) return `已达成 ${streakDays} 天`
-  const stage = getStage(streakDays)
-  return stage ? `下一目标 ${stage.target} 天` : '已过 100 天'
-}
-
-const getStageRemaining = (streakDays: number) => {
-  const stage = getStage(streakDays)
-  return stage ? Math.max(0, stage.target - streakDays) : 0
 }
 </script>
 

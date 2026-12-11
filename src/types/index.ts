@@ -71,6 +71,7 @@ export interface TaskProgress {
   taskName: string
   taskType: TaskType
   streakDays: number // 最近连续天数
+  targetDays: number // 任务起止日期覆盖的计划天数
   isEnabled: boolean
 }
 
