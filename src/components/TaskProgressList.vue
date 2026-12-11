@@ -80,7 +80,10 @@
           </div>
 
           <div class="shrink-0 text-right">
-            <p class="text-[22px] font-semibold leading-none tabular-nums" :class="getStreakNumberClass(progress.streakDays)">
+            <p
+              class="text-[22px] font-semibold leading-none tabular-nums"
+              :class="getStreakNumberClass(progress.streakDays)"
+            >
               {{ progress.streakDays }}
             </p>
             <p class="mt-1 text-[11px] text-calm-400">天</p>
@@ -98,7 +101,7 @@
           <div class="h-1 overflow-hidden rounded-full bg-calm-100">
             <div
               class="h-full rounded-full transition-all duration-500"
-              :class="getProgressBarClass(progress.streakDays, progress.targetDays)"
+              :class="getProgressBarClass(progress.streakDays)"
               :style="{ width: getProgressWidth(progress.streakDays, progress.targetDays) }"
             ></div>
           </div>
@@ -125,16 +128,16 @@ const getTaskTypeLabel = (type: string) => {
   return type === 'DONT_WANT' ? '克' : '修'
 }
 
+// 连续天数分档：浅灰 → 中绿 → 深绿；不再用 clay（在 UI 里偏红）
 const getStreakNumberClass = (streakDays: number) => {
-  if (streakDays >= 30) return 'text-clay-600'
+  if (streakDays >= 30) return 'text-primary-800'
   if (streakDays >= 7) return 'text-primary-700'
   return 'text-calm-900'
 }
 
-const getProgressBarClass = (streakDays: number, targetDays: number) => {
-  const percentage = targetDays > 0 ? streakDays / targetDays : 0
-  if (percentage >= 1) return 'bg-clay-500'
-  if (percentage >= 0.4) return 'bg-primary-500'
+const getProgressBarClass = (streakDays: number) => {
+  if (streakDays >= 30) return 'bg-primary-600'
+  if (streakDays >= 7) return 'bg-primary-500'
   return 'bg-calm-400'
 }
 
