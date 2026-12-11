@@ -87,12 +87,20 @@
           </div>
         </div>
 
-        <div class="mt-3 h-1 overflow-hidden rounded-full bg-calm-100">
-          <div
-            class="h-full rounded-full transition-all duration-500"
-            :class="getProgressBarClass(progress.streakDays)"
-            :style="{ width: getProgressWidth(progress.streakDays) }"
-          ></div>
+        <div class="mt-3">
+          <div class="mb-1.5 flex items-center justify-between text-[11px] text-calm-400">
+            <span>{{ getStageLabel(progress.streakDays) }}</span>
+            <span v-if="getStageRemaining(progress.streakDays) > 0">
+              还差 {{ getStageRemaining(progress.streakDays) }} 天
+            </span>
+          </div>
+          <div class="h-1 overflow-hidden rounded-full bg-calm-100">
+            <div
+              class="h-full rounded-full transition-all duration-500"
+              :class="getProgressBarClass(progress.streakDays)"
+              :style="{ width: getProgressWidth(progress.streakDays) }"
+            ></div>
+          </div>
         </div>
       </li>
     </ul>
@@ -128,10 +136,34 @@ const getProgressBarClass = (streakDays: number) => {
   return 'bg-calm-400'
 }
 
+// 里程碑：每达到一个节点，进度条重新走满一次
+const STAGES = [7, 30, 100]
+
+const getStage = (streakDays: number) => {
+  const days = Math.max(0, streakDays)
+  if (days <= STAGES[0]) return { floor: 0, target: STAGES[0] }
+  if (days <= STAGES[1]) return { floor: STAGES[0], target: STAGES[1] }
+  if (days <= STAGES[2]) return { floor: STAGES[1], target: STAGES[2] }
+  return null
+}
+
 const getProgressWidth = (streakDays: number) => {
-  // 30 天算满格
-  const percentage = Math.min((streakDays / 30) * 100, 100)
-  return `${percentage}%`
+  const stage = getStage(streakDays)
+  if (!stage) return '100%'
+  const percentage = ((streakDays - stage.floor) / (stage.target - stage.floor)) * 100
+  return `${Math.max(0, Math.min(percentage, 100))}%`
+}
+
+const getStageLabel = (streakDays: number) => {
+  if (streakDays > 100) return '已过 100 天'
+  if (STAGES.includes(streakDays)) return `已达成 ${streakDays} 天`
+  const stage = getStage(streakDays)
+  return stage ? `下一目标 ${stage.target} 天` : '已过 100 天'
+}
+
+const getStageRemaining = (streakDays: number) => {
+  const stage = getStage(streakDays)
+  return stage ? Math.max(0, stage.target - streakDays) : 0
 }
 </script>
 
