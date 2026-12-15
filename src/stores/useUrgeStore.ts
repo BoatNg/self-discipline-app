@@ -1,5 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import {
+  getTaskCompletedDays as calcTaskCompletedDays,
+  getTaskOutcome as calcTaskOutcome,
+  getTaskPlanDays as calcTaskPlanDays,
+  getTaskPhase as calcTaskPhase,
+  getTaskTargetDays as calcTaskTargetDays
+} from '@/utils/taskStatus'
 import type {
   Task,
   UrgeLog,
@@ -8,7 +15,6 @@ import type {
   TaskStats,
   TaskType,
   PeriodType,
-  TaskStatus,
   CheckInRecord,
   DumpOption,
   EmotionIntensity,
@@ -218,45 +224,23 @@ export const useUrgeStore = defineStore(
       )
     }
 
-    // 新增：判断任务是否过期
-    const isTaskExpired = (task: Task) => {
-      const now = Date.now()
-      return now > task.endDate
-    }
+    // 任务阶段：未开始 / 进行中 / 已结束（按自然日判断，结束日当天仍可操作）
+    const getTaskPhase = (task: Task) => calcTaskPhase(task)
 
-    // 新增：判断任务是否在有效期内
-    const isTaskActive = (task: Task) => {
-      const now = Date.now()
-      return now >= task.startDate && now <= task.endDate
-    }
+    const getTaskOutcome = (task: Task) =>
+      calcTaskOutcome(task, urgeLogs.value, checkInRecords.value)
 
-    // 新增：计算任务状态
-    const calculateTaskStatus = (task: Task): TaskStatus => {
-      const now = Date.now()
+    const getTaskPlanDays = (task: Task) => calcTaskPlanDays(task)
 
-      // 任务未开始
-      if (now < task.startDate) return 'ACTIVE'
+    const getTaskTargetDays = (task: Task) => calcTaskTargetDays(task)
 
-      // 任务已过期
-      if (now > task.endDate) {
-        // 获取该任务的打卡记录
-        const taskCheckIns = checkInRecords.value.filter(
-          (record) => record.taskId === task.id && record.isCompleted
-        )
+    const getTaskCompletedDays = (task: Task) => calcTaskCompletedDays(task, checkInRecords.value)
 
-        const totalDays = Math.ceil((task.endDate - task.startDate) / (24 * 60 * 60 * 1000))
-        const completedDays = taskCheckIns.length
+    // 判断任务是否过期
+    const isTaskExpired = (task: Task) => getTaskPhase(task) === 'ENDED'
 
-        // 如果有设置目标完成次数，使用目标值；否则要求100%完成
-        const targetDays = task.targetCompletion || totalDays
-        const completionRate = completedDays / targetDays
-
-        return completionRate >= 1 ? 'COMPLETED' : 'FAILED'
-      }
-
-      // 任务进行中
-      return 'ACTIVE'
-    }
+    // 判断任务是否在有效期内
+    const isTaskActive = (task: Task) => getTaskPhase(task) === 'ACTIVE'
 
     // 新增：获取任务打卡记录
     const getTaskCheckIns = (taskId: string) => {
@@ -301,9 +285,9 @@ export const useUrgeStore = defineStore(
       return checkInRecord
     }
 
-    // 新增：获取活跃任务列表（显示所有启用的任务，无论是否开始或过期）
+    // 活跃任务列表：启用且未结束（首页只展示未开始和进行中的任务）
     const activeTasks = computed(() => {
-      return tasks.value.filter((task) => task.isEnabled)
+      return tasks.value.filter((task) => task.isEnabled && !isTaskExpired(task))
     })
 
     // 新增：获取过期任务列表
@@ -423,7 +407,7 @@ export const useUrgeStore = defineStore(
     ) => {
       const now = Date.now()
       const defaultStartDate = now
-      const defaultEndDate = now + 30 * 24 * 60 * 60 * 1000 // 默认30天
+      const defaultEndDate = now + 29 * 24 * 60 * 60 * 1000 // 默认30天（含首尾）
 
       // 为"我不要"类型的任务设置默认周期类型
       const defaultPeriodType = type === 'DO_WANT' ? 'DAILY' : 'DAILY'
@@ -445,9 +429,8 @@ export const useUrgeStore = defineStore(
 
     const toggleTask = (id: string) => {
       const task = tasks.value.find((t) => t.id === id)
-      if (task) {
-        task.isEnabled = !task.isEnabled
-      }
+      if (!task || getTaskPhase(task) === 'ENDED') return
+      task.isEnabled = !task.isEnabled
     }
 
     const startIntervention = (interventionType: InterventionType | null, urgeId?: string) => {
@@ -668,9 +651,13 @@ export const useUrgeStore = defineStore(
       getTaskCheckIns,
       getTodayCheckIns,
       hasCheckedInToday,
+      getTaskPhase,
+      getTaskOutcome,
+      getTaskPlanDays,
+      getTaskTargetDays,
+      getTaskCompletedDays,
       isTaskExpired,
       isTaskActive,
-      calculateTaskStatus,
       checkIn,
       getTaskStreak,
       getTaskDayStatus,

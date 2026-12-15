@@ -121,9 +121,10 @@ const totalDays = computed(() => {
   const start = new Date(form.value.startDate).getTime()
   const end = new Date(form.value.endDate).getTime()
 
-  if (end <= start) return 0
+  if (end < start) return 0
 
-  return Math.ceil((end - start) / (24 * 60 * 60 * 1000))
+  // 起止日期都算在内，例如 12-07 到 12-14 是 8 天
+  return Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1
 })
 
 // 表单验证
@@ -174,8 +175,8 @@ const createTask = async () => {
     const startTimestamp = startDateObj.getTime()
     const endTimestamp = endDateObj.getTime()
 
-    if (endTimestamp <= startTimestamp) {
-      throw new Error('结束日期必须晚于开始日期')
+    if (endTimestamp < startTimestamp) {
+      throw new Error('结束日期不能早于开始日期')
     }
 
     // 创建任务

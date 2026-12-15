@@ -91,7 +91,7 @@
         class="rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-5 py-7 text-center"
       >
         <img :src="habitImg" alt="" class="mx-auto mb-4 h-32 w-auto select-none" />
-        <p class="text-[14px] text-calm-600">还没有任务</p>
+        <p class="text-[14px] text-calm-600">还没有进行中的任务</p>
         <p class="mt-1 text-[13px] leading-relaxed text-calm-400">
           把想改掉的习惯写下来，冲动时就有地方放
         </p>
@@ -221,7 +221,7 @@ import diaryImg from '@/assets/illustrations/diary.svg'
 import MoodIcon from '@/components/MoodIcon.vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import type { Task, TaskStatus } from '@/types'
+import type { Task } from '@/types'
 
 const router = useRouter()
 const store = useUrgeStore()
@@ -265,26 +265,16 @@ const sortedTasks = computed(() => {
   const tasks = [...store.activeTasks]
 
   return tasks.sort((a, b) => {
-    // 1. 按任务类型排序："我不要"在前，"我想要"在后
+    // 1. 按任务类型排序："克"在前，"修"在后
     if (a.type !== b.type) {
       return a.type === 'DONT_WANT' ? -1 : 1
     }
 
-    // 2. 按任务状态排序：活跃任务在前，未开始/已完成/失败/过期在后
-    const statusA = store.calculateTaskStatus(a)
-    const statusB = store.calculateTaskStatus(b)
-
-    const getStatusPriority = (status: TaskStatus): number => {
-      if (status === 'ACTIVE' && store.isTaskActive(a)) return 1 // 活跃中的任务
-      if (status === 'ACTIVE') return 2 // 未开始的任务
-      return 3 // 已完成/失败/过期的任务
-    }
-
-    const priorityA = getStatusPriority(statusA)
-    const priorityB = getStatusPriority(statusB)
-
-    if (priorityA !== priorityB) {
-      return priorityA - priorityB
+    // 2. 进行中的任务在前，未开始的在后
+    const activeA = store.isTaskActive(a)
+    const activeB = store.isTaskActive(b)
+    if (activeA !== activeB) {
+      return activeA ? -1 : 1
     }
 
     // 3. 按创建时间排序：最新的在前
@@ -308,12 +298,10 @@ const startIntervention = (taskId?: string) => {
 
 // 处理任务点击
 const handleTaskClick = (task: Task) => {
-  const status = store.calculateTaskStatus(task)
+  // 未开始或已结束的任务都不接受新的打卡/干预
+  if (!store.isTaskActive(task)) return
 
   if (task.type === 'DO_WANT') {
-    if (!store.isTaskActive(task) || status === 'COMPLETED' || status === 'FAILED') {
-      return
-    }
     router.push(`/checkin/${task.id}`)
   } else {
     startIntervention(task.id)
@@ -322,7 +310,7 @@ const handleTaskClick = (task: Task) => {
 
 // 获取任务状态文本
 const getTaskStatusText = (task: Task) => {
-  const status = store.calculateTaskStatus(task)
+  if (!store.isTaskActive(task)) return '未开始'
 
   if (task.type === 'DONT_WANT') {
     const stats = store.getTaskStats(task.id)
@@ -334,52 +322,36 @@ const getTaskStatusText = (task: Task) => {
     return '尚未关联冲动记录'
   }
 
-  switch (status) {
-    case 'ACTIVE': {
-      if (!store.isTaskActive(task)) {
-        return '未开始'
-      }
-      const hasCheckedIn = store.hasCheckedInToday(task.id)
-      return hasCheckedIn ? '今日已打卡' : '今日未打卡'
-    }
-    case 'COMPLETED':
-      return '已完成'
-    case 'FAILED':
-      return '未完成'
-    case 'EXPIRED':
-      return '已过期'
-    default:
-      return '未知状态'
-  }
+  const hasCheckedIn = store.hasCheckedInToday(task.id)
+  return hasCheckedIn ? '今日已打卡' : '今日未打卡'
 }
 
 // 获取任务按钮文本
 const getTaskButtonText = (task: Task) => {
+  if (!store.isTaskActive(task)) return '未开始'
+
   if (task.type === 'DO_WANT') {
     const hasCheckedIn = store.hasCheckedInToday(task.id)
     return hasCheckedIn ? '已打卡' : '打卡'
-  } else {
-    return '干预'
   }
+
+  return '干预'
 }
 
 // 获取任务按钮样式
 const getTaskButtonClass = (task: Task) => {
-  const status = store.calculateTaskStatus(task)
+  if (!store.isTaskActive(task)) {
+    return 'border border-calm-200 bg-calm-50 text-calm-400 cursor-not-allowed'
+  }
 
   if (task.type === 'DO_WANT') {
     const hasCheckedIn = store.hasCheckedInToday(task.id)
-
-    if (!store.isTaskActive(task) || status === 'COMPLETED' || status === 'FAILED') {
-      return 'border border-calm-200 bg-calm-50 text-calm-400 cursor-not-allowed'
-    }
-
     return hasCheckedIn
       ? 'border border-primary-200 bg-primary-50 text-primary-700 cursor-default'
       : 'bg-primary-600 text-white hover:bg-primary-700'
-  } else {
-    return 'border border-calm-300 bg-white text-calm-800 hover:border-calm-400 hover:bg-calm-100'
   }
+
+  return 'border border-calm-300 bg-white text-calm-800 hover:border-calm-400 hover:bg-calm-100'
 }
 
 // 跳转到创建任务页面

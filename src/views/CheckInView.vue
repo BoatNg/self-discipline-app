@@ -18,7 +18,7 @@
 
         <!-- 进度信息 -->
         <div class="mt-4 space-y-3">
-          <div v-if="taskStatus === 'ACTIVE'">
+          <div v-if="taskPhase === 'ACTIVE'">
             <div class="flex justify-between text-sm text-calm-600 mb-1">
               <span>今日打卡状态</span>
               <span :class="todayCheckInStatusClass">{{ todayCheckInStatusText }}</span>
@@ -36,21 +36,33 @@
           </div>
 
           <div
-            v-if="taskStatus === 'EXPIRED' || taskStatus === 'COMPLETED' || taskStatus === 'FAILED'"
-            class="text-center py-4"
+            v-if="taskPhase === 'ENDED'"
+            class="rounded-xl bg-calm-50 px-4 py-4 text-center"
           >
-            <div class="text-4xl mb-3">{{ finalStatusIcon }}</div>
-            <div class="text-lg font-medium mb-2">{{ finalStatusText }}</div>
-            <div class="text-sm text-calm-500">
-              完成 {{ completedDays }}/{{ targetDays }} 天 ({{ completionPercentage }}%)
+            <div class="text-[15px] font-semibold" :class="finalStatusClass">
+              {{ finalStatusText }}
             </div>
+            <div v-if="task?.type === 'DO_WANT'" class="mt-1.5 text-[12px] text-calm-500">
+              任务已结束 · 完成 {{ completedDays }}/{{ targetDays }} 天 ({{ completionPercentage }}%)
+            </div>
+            <div v-else class="mt-1.5 text-[12px] text-calm-500">
+              任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
+              {{ taskStats?.resistedCount || 0 }} 次
+            </div>
+          </div>
+
+          <div
+            v-else-if="taskPhase === 'UPCOMING'"
+            class="rounded-xl bg-calm-50 px-4 py-4 text-center text-[13px] text-calm-500"
+          >
+            任务尚未开始
           </div>
         </div>
       </div>
     </div>
 
     <!-- 打卡按钮 -->
-    <div v-if="taskStatus === 'ACTIVE'" class="w-full max-w-md mb-6">
+    <div v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'" class="w-full max-w-md mb-6">
       <button
         @click="handleCheckIn"
         :disabled="hasCheckedInToday || isCheckingIn"
@@ -107,6 +119,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { Task } from '@/types'
+import { getTaskOutcomeLabel } from '@/utils/taskStatus'
 
 const route = useRoute()
 const router = useRouter()
@@ -121,42 +134,38 @@ onMounted(() => {
   task.value = store.tasks.find((t) => t.id === taskId.value)
 })
 
-// 计算属性：任务状态
-const taskStatus = computed(() => {
+// 计算属性：任务阶段与结束结果
+const taskPhase = computed(() => {
   if (!task.value) return 'ACTIVE'
-  return store.calculateTaskStatus(task.value)
+  return store.getTaskPhase(task.value)
 })
 
-// 计算属性：任务类型相关
-// 计算属性：状态相关
+const taskOutcome = computed(() => {
+  if (!task.value) return null
+  return store.getTaskOutcome(task.value)
+})
+
+const taskStats = computed(() => {
+  if (!task.value) return undefined
+  return store.getTaskStats(task.value.id)
+})
+
 const statusText = computed(() => {
-  switch (taskStatus.value) {
+  switch (taskPhase.value) {
+    case 'UPCOMING':
+      return '未开始'
     case 'ACTIVE':
       return '进行中'
-    case 'EXPIRED':
-      return '已过期'
-    case 'COMPLETED':
-      return '已完成'
-    case 'FAILED':
-      return '未完成'
+    case 'ENDED':
+      return '已结束'
     default:
       return '未知'
   }
 })
 
 const statusClass = computed(() => {
-  switch (taskStatus.value) {
-    case 'ACTIVE':
-      return 'bg-calm-100 text-calm-600'
-    case 'EXPIRED':
-      return 'bg-calm-100 text-calm-800'
-    case 'COMPLETED':
-      return 'bg-primary-100 text-primary-900'
-    case 'FAILED':
-      return 'bg-clay-100 text-clay-600'
-    default:
-      return 'bg-calm-100 text-calm-800'
-  }
+  if (taskPhase.value === 'ACTIVE') return 'bg-primary-50 text-primary-700'
+  return 'bg-calm-100 text-calm-600'
 })
 
 // 计算属性：日期范围
@@ -187,49 +196,29 @@ const recentCheckIns = computed(() => {
 // 计算属性：进度相关
 const totalDays = computed(() => {
   if (!task.value) return 0
-  return Math.ceil((task.value.endDate - task.value.startDate) / (24 * 60 * 60 * 1000))
+  return store.getTaskPlanDays(task.value)
 })
 
 const targetDays = computed(() => {
   if (!task.value) return totalDays.value
-  return task.value.targetCompletion || totalDays.value
+  return store.getTaskTargetDays(task.value)
 })
 
 const completedDays = computed(() => {
   if (!task.value) return 0
-  return checkInHistory.value.filter((record) => record.isCompleted).length
+  return store.getTaskCompletedDays(task.value)
 })
 
 const completionPercentage = computed(() => {
   if (targetDays.value === 0) return 0
-  return Math.round((completedDays.value / targetDays.value) * 100)
+  return Math.min(100, Math.round((completedDays.value / targetDays.value) * 100))
 })
 
 // 计算属性：最终状态（过期后）
-const finalStatusIcon = computed(() => {
-  switch (taskStatus.value) {
-    case 'COMPLETED':
-      return '🎉'
-    case 'FAILED':
-      return '📝'
-    case 'EXPIRED':
-      return '⏰'
-    default:
-      return '❓'
-  }
-})
+const finalStatusText = computed(() => getTaskOutcomeLabel(taskOutcome.value) || '已结束')
 
-const finalStatusText = computed(() => {
-  switch (taskStatus.value) {
-    case 'COMPLETED':
-      return '任务成功完成！'
-    case 'FAILED':
-      return '任务未完成'
-    case 'EXPIRED':
-      return '任务已过期'
-    default:
-      return '未知状态'
-  }
+const finalStatusClass = computed(() => {
+  return taskOutcome.value === 'COMPLETED' ? 'text-primary-700' : 'text-calm-600'
 })
 
 // 计算属性：打卡按钮
@@ -261,7 +250,9 @@ const checkInButtonClass = computed(() => {
 
 // 方法：处理打卡
 const handleCheckIn = async () => {
-  if (!task.value || hasCheckedInToday.value || isCheckingIn.value) return
+  if (!task.value || taskPhase.value !== 'ACTIVE' || hasCheckedInToday.value || isCheckingIn.value) {
+    return
+  }
 
   try {
     isCheckingIn.value = true

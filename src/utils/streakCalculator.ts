@@ -1,4 +1,5 @@
-import type { Task, TaskType, UrgeLog, CheckInRecord, TaskDayStatus } from '@/types'
+import type { Task, UrgeLog, CheckInRecord, TaskDayStatus, TaskProgress } from '@/types'
+import { getTaskOutcome, getTaskPhase, getTaskTargetDays } from './taskStatus'
 import { getTimeState } from './timeState'
 
 /**
@@ -125,7 +126,8 @@ export function calculateTaskStreak(
   task: Task,
   referenceDate: Date,
   urgeLogs: UrgeLog[],
-  checkInRecords: CheckInRecord[]
+  checkInRecords: CheckInRecord[],
+  statusReferenceDate: Date = referenceDate
 ): number {
   let streak = 0
   let currentDate = new Date(referenceDate)
@@ -147,7 +149,7 @@ export function calculateTaskStreak(
       currentDate,
       urgeLogs,
       checkInRecords,
-      referenceDate
+      statusReferenceDate
     )
 
     if (status === 'SUCCESS') {
@@ -251,24 +253,28 @@ export function getTaskProgresses(
   urgeLogs: UrgeLog[],
   checkInRecords: CheckInRecord[],
   referenceDate: Date = new Date()
-): {
-  taskId: string
-  taskName: string
-  taskType: TaskType
-  streakDays: number
-  targetDays: number
-  isEnabled: boolean
-}[] {
+): TaskProgress[] {
+  const phaseOrder: Record<TaskProgress['phase'], number> = {
+    ACTIVE: 0,
+    UPCOMING: 1,
+    ENDED: 2
+  }
+
   return tasks
     .filter((task) => task.isEnabled)
     .map((task) => {
-      const streak = calculateTaskStreak(task, referenceDate, urgeLogs, checkInRecords)
-      const start = new Date(task.startDate)
-      const end = new Date(task.endDate)
-      start.setHours(0, 0, 0, 0)
-      end.setHours(0, 0, 0, 0)
-      // 起止日期都算在内，至少 1 天
-      const targetDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1)
+      const phase = getTaskPhase(task, referenceDate.getTime())
+      // 已结束的任务从结束日开始回溯，连续天数冻结在结束时的状态
+      const streakReference = phase === 'ENDED' ? new Date(task.endDate) : referenceDate
+      const streak = calculateTaskStreak(
+        task,
+        streakReference,
+        urgeLogs,
+        checkInRecords,
+        referenceDate
+      )
+      const targetDays = getTaskTargetDays(task)
+      const outcome = getTaskOutcome(task, urgeLogs, checkInRecords, referenceDate.getTime())
 
       return {
         taskId: task.id,
@@ -276,8 +282,14 @@ export function getTaskProgresses(
         taskType: task.type,
         streakDays: streak,
         targetDays,
+        phase,
+        outcome,
         isEnabled: task.isEnabled
       }
     })
-    .sort((a, b) => b.streakDays - a.streakDays) // 按连续天数降序排序
+    .sort((a, b) => {
+      const phaseDiff = phaseOrder[a.phase] - phaseOrder[b.phase]
+      if (phaseDiff !== 0) return phaseDiff
+      return b.streakDays - a.streakDays
+    })
 }

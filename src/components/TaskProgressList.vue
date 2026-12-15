@@ -75,6 +75,12 @@
                 >
                   {{ getTaskTypeLabel(progress.taskType) }}
                 </span>
+                <span
+                  v-if="progress.phase === 'ENDED'"
+                  class="shrink-0 rounded bg-calm-100 px-1.5 py-0.5 text-[10px] font-medium text-calm-500"
+                >
+                  已结束
+                </span>
               </div>
             </div>
           </div>
@@ -92,8 +98,15 @@
 
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between text-[11px] text-calm-400">
-            <span>本次任务共 {{ progress.targetDays }} 天</span>
-            <span v-if="progress.streakDays < progress.targetDays">
+            <span v-if="progress.phase === 'ENDED'">
+              已结束 · 共 {{ progress.targetDays }} 天
+            </span>
+            <span v-else>本次任务共 {{ progress.targetDays }} 天</span>
+
+            <span v-if="progress.phase === 'ENDED'">
+              {{ getTaskOutcomeLabel(progress.outcome) }}
+            </span>
+            <span v-else-if="progress.streakDays < progress.targetDays">
               还差 {{ progress.targetDays - progress.streakDays }} 天
             </span>
             <span v-else>已完成计划</span>
@@ -113,6 +126,7 @@
 
 <script setup lang="ts">
 import type { TaskProgress } from '@/types'
+import { getTaskOutcomeLabel } from '@/utils/taskStatus'
 
 interface Props {
   taskProgresses: TaskProgress[]

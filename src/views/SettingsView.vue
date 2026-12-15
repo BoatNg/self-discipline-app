@@ -20,19 +20,38 @@
         <div class="space-y-3">
           <div v-for="task in dontWantTasks" :key="task.id" class="card">
             <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center">
+              <div class="flex min-w-0 items-center">
                 <button
-                  @click="store.toggleTask(task.id)"
-                  class="mr-3 w-8 h-8 rounded-full border-2 flex items-center justify-center"
+                  @click="handleToggleTask(task)"
+                  :disabled="isTaskEnded(task)"
+                  :title="isTaskEnded(task) ? '已结束的任务不可重新启用' : undefined"
+                  class="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
                   :class="{
-                    'border-primary-500 bg-primary-500': task.isEnabled,
-                    'border-calm-300': !task.isEnabled
+                    'border-primary-500 bg-primary-500': task.isEnabled && !isTaskEnded(task),
+                    'border-calm-300': !task.isEnabled || isTaskEnded(task),
+                    'cursor-not-allowed opacity-50': isTaskEnded(task)
                   }"
                 >
                   <span v-if="task.isEnabled" class="text-white">✓</span>
                 </button>
-                <span :class="{ 'text-calm-400 line-through': !task.isEnabled }">
+                <span
+                  class="min-w-0 truncate"
+                  :class="{ 'text-calm-400 line-through': !task.isEnabled }"
+                >
                   {{ task.name }}
+                </span>
+                <span
+                  class="ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  :class="taskPhaseClass(task)"
+                >
+                  {{ taskPhaseLabel(task) }}
+                </span>
+                <span
+                  v-if="taskOutcomeLabel(task)"
+                  class="ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  :class="taskOutcomeClass(task)"
+                >
+                  {{ taskOutcomeLabel(task) }}
                 </span>
               </div>
 
@@ -85,19 +104,38 @@
         <div class="space-y-3">
           <div v-for="task in doWantTasks" :key="task.id" class="card">
             <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center">
+              <div class="flex min-w-0 items-center">
                 <button
-                  @click="store.toggleTask(task.id)"
-                  class="mr-3 w-8 h-8 rounded-full border-2 flex items-center justify-center"
+                  @click="handleToggleTask(task)"
+                  :disabled="isTaskEnded(task)"
+                  :title="isTaskEnded(task) ? '已结束的任务不可重新启用' : undefined"
+                  class="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
                   :class="{
-                    'border-primary-600 bg-primary-600': task.isEnabled,
-                    'border-calm-300': !task.isEnabled
+                    'border-primary-600 bg-primary-600': task.isEnabled && !isTaskEnded(task),
+                    'border-calm-300': !task.isEnabled || isTaskEnded(task),
+                    'cursor-not-allowed opacity-50': isTaskEnded(task)
                   }"
                 >
                   <span v-if="task.isEnabled" class="text-white">✓</span>
                 </button>
-                <span :class="{ 'text-calm-400 line-through': !task.isEnabled }">
+                <span
+                  class="min-w-0 truncate"
+                  :class="{ 'text-calm-400 line-through': !task.isEnabled }"
+                >
                   {{ task.name }}
+                </span>
+                <span
+                  class="ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  :class="taskPhaseClass(task)"
+                >
+                  {{ taskPhaseLabel(task) }}
+                </span>
+                <span
+                  v-if="taskOutcomeLabel(task)"
+                  class="ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  :class="taskOutcomeClass(task)"
+                >
+                  {{ taskOutcomeLabel(task) }}
                 </span>
               </div>
 
@@ -116,10 +154,16 @@
                   <span>任务周期：</span>
                   <span class="font-medium">{{ formatTaskPeriod(task) }}</span>
                 </div>
-                <div class="flex justify-between">
+                <div v-if="!isTaskEnded(task)" class="flex justify-between">
                   <span>今日打卡:</span>
                   <span class="font-medium">
-                    {{ store.hasCheckedInToday(task.id) ? '✅ 已完成' : '⏳ 待完成' }}
+                    {{ store.hasCheckedInToday(task.id) ? '已完成' : '待完成' }}
+                  </span>
+                </div>
+                <div v-else class="flex justify-between">
+                  <span>完成天数:</span>
+                  <span class="font-medium">
+                    {{ store.getTaskCompletedDays(task) }}/{{ store.getTaskTargetDays(task) }} 天
                   </span>
                 </div>
                 <div v-if="store.getTaskCheckIns(task.id).length > 0" class="flex justify-between">
@@ -386,6 +430,7 @@ import DumpOptionsManager from '@/components/DumpOptionsManager.vue'
 import CloudLoginModal from '@/components/CloudLoginModal.vue'
 import { buildBackupFile, downloadBackup, readBackupFile } from '@/utils/localBackup'
 import type { Task, BackupFile } from '@/types'
+import { getTaskOutcomeLabel, getTaskPhaseLabel } from '@/utils/taskStatus'
 import type { CloudBackupRecord } from '@/utils/cloudBackup'
 
 const router = useRouter()
@@ -454,10 +499,39 @@ const cancelTaskDelete = () => {
   taskToDelete.value = null
 }
 
+const isTaskEnded = (task: Task) => store.getTaskPhase(task) === 'ENDED'
+
+const taskPhaseLabel = (task: Task) => getTaskPhaseLabel(store.getTaskPhase(task))
+
+const taskPhaseClass = (task: Task) => {
+  switch (store.getTaskPhase(task)) {
+    case 'ACTIVE':
+      return 'bg-primary-50 text-primary-700'
+    case 'UPCOMING':
+      return 'bg-calm-100 text-calm-500'
+    default:
+      return 'bg-calm-100 text-calm-500'
+  }
+}
+
+const taskOutcomeLabel = (task: Task) => getTaskOutcomeLabel(store.getTaskOutcome(task))
+
+const taskOutcomeClass = (task: Task) => {
+  const outcome = store.getTaskOutcome(task)
+  return outcome === 'COMPLETED' || outcome === 'HELD'
+    ? 'bg-primary-50 text-primary-700'
+    : 'bg-calm-100 text-calm-600'
+}
+
+const handleToggleTask = (task: Task) => {
+  if (isTaskEnded(task)) return
+  store.toggleTask(task.id)
+}
+
 const formatTaskPeriod = (task: Task) => {
   const startDate = new Date(task.startDate)
   const endDate = new Date(task.endDate)
-  const totalDays = Math.ceil((task.endDate - task.startDate) / (24 * 60 * 60 * 1000))
+  const totalDays = store.getTaskPlanDays(task)
 
   // 根据任务类型显示不同的前缀
   if (task.type === 'DONT_WANT') {

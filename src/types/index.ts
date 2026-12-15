@@ -9,8 +9,11 @@ export type TaskType = 'DONT_WANT' | 'DO_WANT' // "克" | "修"
 // 新增：打卡周期类型
 export type PeriodType = 'DAILY' | 'WEEKLY' | 'CUSTOM'
 
-// 新增：任务状态
-export type TaskStatus = 'ACTIVE' | 'EXPIRED' | 'COMPLETED' | 'FAILED'
+// 任务所处阶段（按自然日判断）
+export type TaskPhase = 'UPCOMING' | 'ACTIVE' | 'ENDED'
+
+// 任务结束后的结果
+export type TaskOutcome = 'COMPLETED' | 'FAILED' | 'HELD' | 'RELAPSED'
 
 export interface UrgeLog {
   id: string
@@ -70,8 +73,10 @@ export interface TaskProgress {
   taskId: string
   taskName: string
   taskType: TaskType
-  streakDays: number // 最近连续天数
-  targetDays: number // 任务起止日期覆盖的计划天数
+  streakDays: number // 最近连续天数；已结束的任务冻结在结束日
+  targetDays: number // 任务计划天数
+  phase: TaskPhase
+  outcome: TaskOutcome | null
   isEnabled: boolean
 }
 
