@@ -17,7 +17,7 @@
           rows="3"
           maxlength="60"
           placeholder="比如：心里有点空，说不上来"
-          class="w-full resize-none border-0 bg-transparent text-[15px] leading-relaxed text-calm-900 placeholder:text-calm-400 focus:outline-none"
+          class="w-full resize-none border-0 bg-transparent text-[16px] leading-relaxed text-calm-900 placeholder:text-calm-400 focus:outline-none"
         ></textarea>
 
         <div class="mt-2 flex items-center justify-between">

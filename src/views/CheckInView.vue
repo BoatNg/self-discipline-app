@@ -1,12 +1,21 @@
 <template>
-  <div class="animate-page-enter flex flex-col items-center min-h-[calc(100vh-120px)] pt-2">
-    <!-- 任务状态信息 -->
-    <div class="w-full max-w-md mb-5">
-      <div class="card">
-        <div class="flex items-start justify-between gap-4">
+  <div class="animate-page-enter flex min-h-[calc(100dvh-150px)] flex-col items-center py-2">
+    <div class="my-auto flex w-full max-w-md flex-col gap-5">
+      <!-- 任务卡片 -->
+      <div class="card relative overflow-hidden p-5">
+        <div
+          class="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full"
+          :class="taskPhase === 'ACTIVE' ? 'bg-primary-50' : 'bg-calm-50'"
+          aria-hidden="true"
+        ></div>
+
+        <div class="relative z-10 flex items-start justify-between gap-4">
           <div class="min-w-0">
-            <h2 class="text-[17px] font-semibold tracking-tight text-calm-900">{{ task?.name }}</h2>
-            <p class="mt-0.5 text-[12px] text-calm-500">{{ formatDateRange }}</p>
+            <p class="text-[11px] text-calm-400">打卡任务</p>
+            <h2 class="mt-1 truncate text-[19px] font-semibold tracking-tight text-calm-900">
+              {{ task?.name }}
+            </h2>
+            <p class="mt-1 text-[12px] text-calm-500">{{ formatDateRange }}</p>
           </div>
           <span
             class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
@@ -16,22 +25,64 @@
           </span>
         </div>
 
-        <!-- 进度信息 -->
-        <div class="mt-4 space-y-3">
-          <div v-if="taskPhase === 'ACTIVE'">
-            <div class="flex justify-between text-sm text-calm-600 mb-1">
-              <span>今日打卡状态</span>
-              <span :class="todayCheckInStatusClass">{{ todayCheckInStatusText }}</span>
+        <div class="relative z-10 mt-5">
+          <div
+            v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'"
+            class="flex items-center gap-4"
+          >
+            <div class="relative h-[76px] w-[76px] shrink-0">
+              <svg viewBox="0 0 76 76" class="h-full w-full -rotate-90" aria-hidden="true">
+                <circle
+                  cx="38"
+                  cy="38"
+                  r="31"
+                  fill="none"
+                  class="stroke-calm-100"
+                  stroke-width="7"
+                />
+                <circle
+                  cx="38"
+                  cy="38"
+                  r="31"
+                  fill="none"
+                  class="stroke-primary-500 transition-all duration-700 ease-out"
+                  stroke-width="7"
+                  stroke-linecap="round"
+                  :stroke-dasharray="ringCircumference"
+                  :stroke-dashoffset="ringOffset"
+                />
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center">
+                <span class="text-[19px] font-semibold leading-none tabular-nums text-calm-900">
+                  {{ completionPercentage
+                  }}<span class="ml-0.5 text-[11px] font-normal text-calm-400">%</span>
+                </span>
+              </div>
             </div>
-            <div class="w-full bg-calm-100 rounded-full h-2">
-              <div
-                class="bg-primary-600 h-2 rounded-full"
-                :style="{ width: completionPercentage + '%' }"
-              ></div>
-            </div>
-            <div class="flex justify-between text-xs text-calm-500 mt-1">
-              <span>完成 {{ completedDays }}/{{ targetDays }} 天</span>
-              <span>{{ completionPercentage }}%</span>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-[12px] text-calm-500">已完成</span>
+                <span class="text-[14px] font-semibold text-calm-800">
+                  {{ completedDays }} / {{ targetDays }} 天
+                </span>
+              </div>
+              <div class="mt-2 flex items-center justify-between text-[12px]">
+                <span class="text-calm-500">今日打卡</span>
+                <span
+                  class="inline-flex items-center gap-1.5 font-medium"
+                  :class="todayCheckInStatusClass"
+                >
+                  <span
+                    class="h-1.5 w-1.5 rounded-full"
+                    :class="hasCheckedInToday ? 'bg-primary-500' : 'bg-calm-300'"
+                  ></span>
+                  {{ todayCheckInStatusText }}
+                </span>
+              </div>
+              <p class="mt-2 text-[11px] leading-relaxed text-calm-400">
+                {{ hasCheckedInToday ? '今天已经完成，明天继续保持' : '点下方按钮，记下今天的努力' }}
+              </p>
             </div>
           </div>
 
@@ -98,10 +149,7 @@
                 任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
                 {{ taskStats?.resistedCount || 0 }} 次
               </div>
-              <p
-                v-if="isComfortResult"
-                class="mt-2 text-[12px] leading-relaxed text-calm-500"
-              >
+              <p v-if="isComfortResult" class="mt-2 text-[12px] leading-relaxed text-calm-500">
                 {{ comfortLine }}
               </p>
             </div>
@@ -115,64 +163,86 @@
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 打卡按钮 -->
-    <div v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'" class="w-full max-w-md mb-6">
-      <button
-        @click="handleCheckIn"
-        :disabled="hasCheckedInToday || isCheckingIn"
-        class="btn-primary w-full text-[15px]"
-        :class="checkInButtonClass"
-      >
-        <span
-          v-if="isCheckingIn"
-          class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-        ></span>
-        {{ isCheckingIn ? '打卡中...' : checkInButtonText }}
-      </button>
-      <p class="mt-2 text-center text-[12px] text-calm-500">{{ checkInButtonSubtext }}</p>
-    </div>
-
-    <!-- 历史记录 -->
-    <div v-if="checkInHistory.length > 0" class="w-full max-w-md mb-8">
-      <div class="card">
-        <h3 class="font-medium text-calm-800 mb-3">最近打卡记录</h3>
-        <div class="space-y-2">
-          <div
-            v-for="record in recentCheckIns"
-            :key="record.id"
-            class="flex items-center justify-between py-2 border-b border-calm-100 last:border-0"
+      <!-- 打卡按钮 -->
+      <div v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'">
+        <div class="relative">
+          <button
+            @click="handleCheckIn"
+            :disabled="hasCheckedInToday || isCheckingIn"
+            class="btn-primary min-h-[52px] w-full text-[16px] transition-all duration-300"
+            :class="checkInButtonClass"
           >
-            <div class="flex items-center">
-              <div
-                class="w-6 h-6 rounded-full flex items-center justify-center mr-2"
-                :class="
-                  record.isCompleted ? 'bg-primary-100 text-primary-900' : 'bg-calm-100 text-calm-800'
-                "
-              >
-                {{ record.isCompleted ? '✓' : '✗' }}
+            <span
+              v-if="isCheckingIn"
+              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+            ></span>
+            {{ isCheckingIn ? '打卡中...' : checkInButtonText }}
+          </button>
+
+          <div
+            v-if="showCheckInBurst"
+            :key="burstKey"
+            class="checkin-burst pointer-events-none absolute inset-0 z-20 overflow-visible"
+            aria-hidden="true"
+          >
+            <span class="burst-ring ring-a"></span>
+            <span class="burst-ring ring-b"></span>
+            <i
+              v-for="particle in burstParticles"
+              :key="particle.id"
+              class="burst-particle"
+              :class="particle.kind"
+              :style="particle.style"
+            ></i>
+          </div>
+        </div>
+        <p
+          class="mt-2 text-center text-[12px] transition-colors duration-300"
+          :class="hasCheckedInToday ? 'text-primary-700' : 'text-calm-500'"
+        >
+          {{ checkInButtonSubtext }}
+        </p>
+      </div>
+
+      <!-- 最近打卡记录 -->
+      <div v-if="checkInHistory.length > 0">
+        <div class="rounded-2xl border border-calm-200 bg-white p-4">
+          <div class="mb-2 flex items-center justify-between">
+            <h3 class="text-[14px] font-medium text-calm-800">最近打卡</h3>
+            <span class="text-[11px] text-calm-400">共 {{ checkInHistory.length }} 次</span>
+          </div>
+          <div class="space-y-1">
+            <div
+              v-for="record in recentCheckIns"
+              :key="record.id"
+              class="flex items-center justify-between border-b border-calm-100 py-2 last:border-0"
+            >
+              <div class="flex items-center">
+                <div
+                  class="mr-2 flex h-6 w-6 items-center justify-center rounded-full"
+                  :class="
+                    record.isCompleted
+                      ? 'bg-primary-100 text-primary-900'
+                      : 'bg-calm-100 text-calm-800'
+                  "
+                >
+                  {{ record.isCompleted ? '✓' : '✗' }}
+                </div>
+                <span class="text-sm text-calm-700">{{ formatRecordDate(record.timestamp) }}</span>
               </div>
-              <span class="text-sm text-calm-700">{{ formatRecordDate(record.timestamp) }}</span>
+              <span class="text-xs text-calm-500">{{ record.isCompleted ? '成功' : '失败' }}</span>
             </div>
-            <span class="text-xs text-calm-500">{{ record.isCompleted ? '成功' : '失败' }}</span>
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- 返回按钮 -->
-    <div class="w-full max-w-md">
-      <button @click="goBack" class="min-h-[44px] px-1 text-[13px] text-calm-500 hover:text-calm-700">
-        返回首页
-      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { Task } from '@/types'
 import {
@@ -187,16 +257,42 @@ import MilestoneGlow from '@/components/MilestoneGlow.vue'
 import ComfortBadge from '@/components/ComfortBadge.vue'
 
 const route = useRoute()
-const router = useRouter()
 const store = useUrgeStore()
 
 const taskId = ref<string>(route.params.taskId as string)
 const task = ref<Task | undefined>()
 const isCheckingIn = ref(false)
+const showCheckInBurst = ref(false)
+const burstKey = ref(0)
+let burstTimer: ReturnType<typeof setTimeout> | null = null
+
+const burstParticles = Array.from({ length: 20 }, (_, i) => {
+  const count = 20
+  const angle = (360 / count) * i + ((i % 3) - 1) * 7
+  const distance = 72 + (i % 5) * 15
+  const colors = ['#2f8f73', '#56af93', '#8acbb4', '#d3a184', '#e6c6b0', '#b9e1d0']
+  return {
+    id: i,
+    kind: i % 4 === 0 ? 'is-bar' : '',
+    style: {
+      '--angle': `${angle}deg`,
+      '--distance': `${distance}px`,
+      '--delay': `${(i % 4) * 34}ms`,
+      '--size': `${i % 3 === 0 ? 7 : i % 3 === 1 ? 5 : 4}px`,
+      '--spin': `${(i % 2 === 0 ? 1 : -1) * (120 + (i % 3) * 55)}deg`,
+      '--dot-color': colors[i % colors.length]
+    }
+  }
+})
 
 // 获取任务信息
 onMounted(() => {
   task.value = store.tasks.find((t) => t.id === taskId.value)
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+})
+
+onBeforeUnmount(() => {
+  if (burstTimer) clearTimeout(burstTimer)
 })
 
 // 计算属性：任务阶段与结束结果
@@ -266,6 +362,11 @@ const recentCheckIns = computed(() => {
   return checkInHistory.value.sort((a, b) => b.timestamp - a.timestamp).slice(0, 5)
 })
 
+const currentStreak = computed(() => {
+  if (!task.value) return 0
+  return store.getTaskStreak(task.value.id)
+})
+
 // 计算属性：进度相关
 const totalDays = computed(() => {
   if (!task.value) return 0
@@ -286,6 +387,9 @@ const completionPercentage = computed(() => {
   if (targetDays.value === 0) return 0
   return Math.min(100, Math.round((completedDays.value / targetDays.value) * 100))
 })
+
+const ringCircumference = 2 * Math.PI * 31
+const ringOffset = computed(() => ringCircumference * (1 - completionPercentage.value / 100))
 
 // 计算属性：最终状态（过期后）
 const finalStatusText = computed(() => getTaskOutcomeLabel(taskOutcome.value) || '已结束')
@@ -308,10 +412,15 @@ const checkInButtonText = computed(() => {
 })
 
 const checkInButtonSubtext = computed(() => {
-  return hasCheckedInToday.value ? '明天再来吧' : '记录今天的努力'
+  if (!hasCheckedInToday.value) return '记录今天的努力'
+  const days = currentStreak.value
+  return days > 0 ? `今天也做到了 · 连续 ${days} 天` : '今天也做到了'
 })
 
 const checkInButtonClass = computed(() => {
+  if (showCheckInBurst.value) {
+    return '!border !border-primary-600 !bg-primary-600 !text-white checkin-button-pop'
+  }
   if (hasCheckedInToday.value) {
     return '!border !border-primary-200 !bg-primary-50 !text-primary-700 cursor-default'
   }
@@ -331,13 +440,19 @@ const handleCheckIn = async () => {
     isCheckingIn.value = true
     await store.checkIn(task.value.id)
 
-    // 显示成功提示
-    setTimeout(() => {
-      // 可以在这里添加成功动画或提示
-    }, 300)
+    showCheckInBurst.value = false
+    burstKey.value += 1
+    showCheckInBurst.value = true
+    if (burstTimer) clearTimeout(burstTimer)
+    burstTimer = setTimeout(() => {
+      showCheckInBurst.value = false
+    }, 1700)
+
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate?.(18)
+    }
   } catch (error) {
     console.error('打卡失败:', error)
-    // 可以在这里添加错误提示
   } finally {
     isCheckingIn.value = false
   }
@@ -360,13 +475,112 @@ const formatRecordDate = (timestamp: number) => {
   }
 }
 
-// 方法：返回首页
-const goBack = () => {
-  router.push('/')
-}
 </script>
 
 <style scoped>
+.checkin-button-pop {
+  animation:
+    checkin-button-pop 0.62s cubic-bezier(0.22, 1.4, 0.36, 1),
+    checkin-button-glow 1.25s ease-out;
+}
+
+@keyframes checkin-button-pop {
+  0% {
+    transform: scale(0.97);
+  }
+  38% {
+    transform: scale(1.035);
+  }
+  68% {
+    transform: scale(0.995);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes checkin-button-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(47, 143, 115, 0.36);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(47, 143, 115, 0);
+  }
+}
+
+.burst-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 9999px;
+  border: 2px solid rgba(47, 143, 115, 0.5);
+  opacity: 0;
+  animation: checkin-ring 0.9s cubic-bezier(0.16, 0.8, 0.3, 1) forwards;
+}
+
+.burst-ring.ring-b {
+  --ring-scale: 7.8;
+  border-color: rgba(211, 161, 132, 0.5);
+  animation-duration: 1.05s;
+  animation-delay: 0.07s;
+}
+
+@keyframes checkin-ring {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.45);
+  }
+  70% {
+    opacity: 0.3;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(var(--ring-scale, 6.4));
+  }
+}
+
+.burst-particle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: var(--dot-color);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32);
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateY(0) scale(0.4);
+  animation: checkin-particle 0.95s cubic-bezier(0.16, 0.75, 0.3, 1) var(--delay) forwards;
+}
+
+.burst-particle.is-bar {
+  width: calc(var(--size) * 0.55);
+  height: calc(var(--size) * 2.2);
+  border-radius: 2px;
+}
+
+@keyframes checkin-particle {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateY(-4px) scale(0.4) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle))
+      translateY(calc(var(--distance) * -1)) scale(1) rotate(var(--spin));
+  }
+}
+
 .milestone-result {
   animation: milestone-result-in 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
@@ -427,8 +641,16 @@ const goBack = () => {
 @media (prefers-reduced-motion: reduce) {
   .milestone-result,
   .milestone-result::after,
-  .comfort-result {
+  .comfort-result,
+  .checkin-button-pop,
+  .burst-ring,
+  .burst-particle {
     animation: none;
+  }
+
+  .burst-ring,
+  .burst-particle {
+    display: none;
   }
 }
 </style>
