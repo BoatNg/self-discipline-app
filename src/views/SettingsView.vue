@@ -28,11 +28,16 @@
                   class="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
                   :class="{
                     'border-primary-500 bg-primary-500': task.isEnabled && !isTaskEnded(task),
-                    'border-calm-300': !task.isEnabled || isTaskEnded(task),
-                    'cursor-not-allowed opacity-50': isTaskEnded(task)
+                    'border-calm-300 bg-calm-50': !task.isEnabled && !isTaskEnded(task),
+                    'border-calm-300 bg-calm-100 cursor-not-allowed': isTaskEnded(task)
                   }"
                 >
-                  <span v-if="task.isEnabled" class="text-white">✓</span>
+                  <span
+                    v-if="task.isEnabled"
+                    :class="isTaskEnded(task) ? 'text-calm-400' : 'text-white'"
+                  >
+                    ✓
+                  </span>
                 </button>
                 <span
                   class="min-w-0 truncate"
@@ -46,23 +51,7 @@
                 >
                   {{ taskPhaseLabel(task) }}
                 </span>
-                <span
-                  v-if="taskOutcomeLabel(task)"
-                  class="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                  :class="taskOutcomeClass(task)"
-                >
-                  <MilestoneBadge
-                    v-if="taskOutcomeMilestone(task)"
-                    size="sm"
-                    :animated="false"
-                  />
-                  <ComfortBadge
-                    v-else-if="taskOutcomeComfort(task)"
-                    size="sm"
-                    :animated="false"
-                  />
-                  {{ taskOutcomeLabel(task) }}
-                </span>
+
               </div>
 
               <button
@@ -71,6 +60,53 @@
               >
                 ✕
               </button>
+            </div>
+
+            <!-- 已结束结果 -->
+            <div
+              v-if="isTaskEnded(task)"
+              class="settings-result relative mb-3 ml-11 overflow-hidden rounded-xl border px-3.5 py-3"
+              :class="
+                taskOutcomeMilestone(task)
+                  ? 'border-primary-100 bg-primary-50/70'
+                  : 'border-calm-200 bg-calm-50/70'
+              "
+            >
+              <MilestoneGlow
+                v-if="taskOutcomeMilestone(task)"
+                align="left"
+                :intensity="0.8"
+              />
+              <MilestoneGlow
+                v-else-if="taskOutcomeComfort(task)"
+                tone="comfort"
+                align="left"
+                :intensity="0.8"
+              />
+              <div class="relative z-10 flex items-center gap-3">
+                <MilestoneBadge
+                  v-if="taskOutcomeMilestone(task)"
+                  size="lg"
+                />
+                <ComfortBadge
+                  v-else-if="taskOutcomeComfort(task)"
+                  size="lg"
+                />
+                <div class="min-w-0">
+                  <p
+                    class="text-[11px] font-medium tracking-[0.14em]"
+                    :class="taskOutcomeMilestone(task) ? 'text-primary-600' : 'text-calm-500'"
+                  >
+                    {{ taskOutcomeMilestone(task) ? '里程碑达成' : taskOutcomeKicker(task) }}
+                  </p>
+                  <p
+                    class="mt-0.5 text-[18px] font-semibold leading-tight tracking-tight"
+                    :class="taskOutcomeMilestone(task) ? 'text-primary-800' : 'text-calm-700'"
+                  >
+                    {{ taskOutcomeLabel(task) }}
+                  </p>
+                </div>
+              </div>
             </div>
 
             <!-- 统计信息 -->
@@ -122,11 +158,16 @@
                   class="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
                   :class="{
                     'border-primary-600 bg-primary-600': task.isEnabled && !isTaskEnded(task),
-                    'border-calm-300': !task.isEnabled || isTaskEnded(task),
-                    'cursor-not-allowed opacity-50': isTaskEnded(task)
+                    'border-calm-300 bg-calm-50': !task.isEnabled && !isTaskEnded(task),
+                    'border-calm-300 bg-calm-100 cursor-not-allowed': isTaskEnded(task)
                   }"
                 >
-                  <span v-if="task.isEnabled" class="text-white">✓</span>
+                  <span
+                    v-if="task.isEnabled"
+                    :class="isTaskEnded(task) ? 'text-calm-400' : 'text-white'"
+                  >
+                    ✓
+                  </span>
                 </button>
                 <span
                   class="min-w-0 truncate"
@@ -140,23 +181,7 @@
                 >
                   {{ taskPhaseLabel(task) }}
                 </span>
-                <span
-                  v-if="taskOutcomeLabel(task)"
-                  class="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                  :class="taskOutcomeClass(task)"
-                >
-                  <MilestoneBadge
-                    v-if="taskOutcomeMilestone(task)"
-                    size="sm"
-                    :animated="false"
-                  />
-                  <ComfortBadge
-                    v-else-if="taskOutcomeComfort(task)"
-                    size="sm"
-                    :animated="false"
-                  />
-                  {{ taskOutcomeLabel(task) }}
-                </span>
+
               </div>
 
               <button
@@ -165,6 +190,53 @@
               >
                 ✕
               </button>
+            </div>
+
+            <!-- 已结束结果 -->
+            <div
+              v-if="isTaskEnded(task)"
+              class="settings-result relative mb-3 ml-11 overflow-hidden rounded-xl border px-3.5 py-3"
+              :class="
+                taskOutcomeMilestone(task)
+                  ? 'border-primary-100 bg-primary-50/70'
+                  : 'border-calm-200 bg-calm-50/70'
+              "
+            >
+              <MilestoneGlow
+                v-if="taskOutcomeMilestone(task)"
+                align="left"
+                :intensity="0.8"
+              />
+              <MilestoneGlow
+                v-else-if="taskOutcomeComfort(task)"
+                tone="comfort"
+                align="left"
+                :intensity="0.8"
+              />
+              <div class="relative z-10 flex items-center gap-3">
+                <MilestoneBadge
+                  v-if="taskOutcomeMilestone(task)"
+                  size="lg"
+                />
+                <ComfortBadge
+                  v-else-if="taskOutcomeComfort(task)"
+                  size="lg"
+                />
+                <div class="min-w-0">
+                  <p
+                    class="text-[11px] font-medium tracking-[0.14em]"
+                    :class="taskOutcomeMilestone(task) ? 'text-primary-600' : 'text-calm-500'"
+                  >
+                    {{ taskOutcomeMilestone(task) ? '里程碑达成' : taskOutcomeKicker(task) }}
+                  </p>
+                  <p
+                    class="mt-0.5 text-[18px] font-semibold leading-tight tracking-tight"
+                    :class="taskOutcomeMilestone(task) ? 'text-primary-800' : 'text-calm-700'"
+                  >
+                    {{ taskOutcomeLabel(task) }}
+                  </p>
+                </div>
+              </div>
             </div>
 
             <!-- 任务周期信息 -->
@@ -451,6 +523,7 @@ import CloudLoginModal from '@/components/CloudLoginModal.vue'
 import { buildBackupFile, downloadBackup, readBackupFile } from '@/utils/localBackup'
 import type { Task, BackupFile } from '@/types'
 import {
+  getComfortKicker,
   getTaskOutcomeLabel,
   getTaskPhaseLabel,
   isComfortOutcome,
@@ -547,12 +620,7 @@ const taskOutcomeMilestone = (task: Task) => isMilestoneOutcome(store.getTaskOut
 
 const taskOutcomeComfort = (task: Task) => isComfortOutcome(store.getTaskOutcome(task))
 
-const taskOutcomeClass = (task: Task) => {
-  const outcome = store.getTaskOutcome(task)
-  return outcome === 'COMPLETED' || outcome === 'HELD'
-    ? 'bg-primary-50 text-primary-700'
-    : 'bg-calm-100 text-calm-600'
-}
+const taskOutcomeKicker = (task: Task) => getComfortKicker(store.getTaskOutcome(task))
 
 const handleToggleTask = (task: Task) => {
   if (isTaskEnded(task)) return
@@ -703,3 +771,26 @@ const handleCloudSignOut = async () => {
   }
 }
 </script>
+
+<style scoped>
+.settings-result {
+  animation: settings-result-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes settings-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-result {
+    animation: none;
+  }
+}
+</style>
