@@ -1,6 +1,7 @@
 export interface MilestoneGlowOptions {
   align?: 'left' | 'center'
   intensity?: number
+  tone?: 'celebrate' | 'comfort'
 }
 
 export interface MilestoneGlowHandle {
@@ -23,6 +24,7 @@ uniform float uIntro;
 uniform float uIntensity;
 uniform vec2 uFocus;
 uniform float uBurst;
+uniform float uTone;
 
 out vec4 outColor;
 
@@ -74,39 +76,50 @@ void main() {
   vec2 q = p - focus;
   float len = length(q);
   float t = uTime;
+  float mood = clamp(uTone, 0.0, 1.0);
+  // 安慰模式整体慢下来，像一次缓慢的呼吸
+  float tt = t * mix(1.0, 0.42, mood);
 
-  float n = fbm(q * 1.35 + vec2(t * 0.07, -t * 0.05));
-  float n2 = fbm(q * 2.7 - vec2(t * 0.11, t * 0.06) + 4.0);
-  float pulse = 0.84 + 0.16 * sin(t * 1.4);
+  float n = fbm(q * 1.35 + vec2(tt * 0.07, -tt * 0.05));
+  float n2 = fbm(q * 2.7 - vec2(tt * 0.11, tt * 0.06) + 4.0);
+  float pulse = mix(0.84 + 0.16 * sin(t * 1.4), 0.8 + 0.1 * sin(tt * 1.6), mood);
   float halo = exp(-len * (1.65 - 0.3 * n)) * (0.75 + 0.45 * n2) * pulse;
 
   float ang = atan(q.y, q.x);
-  float raysA = pow(max(0.0, sin(ang * 6.0 + t * 0.55 + n * 1.4) * 0.5 + 0.5), 8.0);
-  float raysB = pow(max(0.0, sin(ang * 9.0 - t * 0.38 + n2 * 1.2) * 0.5 + 0.5), 12.0);
+  float raysA = pow(max(0.0, sin(ang * 6.0 + tt * 0.55 + n * 1.4) * 0.5 + 0.5), 8.0);
+  float raysB = pow(max(0.0, sin(ang * 9.0 - tt * 0.38 + n2 * 1.2) * 0.5 + 0.5), 12.0);
   float rays = (raysA + raysB * 0.55) * exp(-len * 1.05) * smoothstep(0.03, 0.5, len) * 0.7;
+  rays *= mix(1.0, 0.28, mood);
 
   // 围绕奖章缓慢游走的一颗亮光
   float orbitRing = exp(-pow((len - 0.45) * 9.0, 2.0));
-  float comet = pow(max(0.0, cos(ang - t * 0.78)), 18.0) * orbitRing;
+  float comet = pow(max(0.0, cos(ang - tt * 0.78)), 18.0) * orbitRing;
+  comet *= mix(1.0, 0.48, mood);
 
-  // 入场：双圈扩散 + 一次闪光
+  // 入场：庆祝是双圈扩散 + 闪光；安慰只留一圈轻波纹
   float burst = 1.0 - uIntro;
   float ring1 = exp(-pow((len - uIntro * 1.55) * 5.2, 2.0)) * (1.0 - uIntro);
   float ring2 = exp(-pow((len - uIntro * 0.95) * 7.0, 2.0)) * (1.0 - uIntro);
-  float ring = ring1 + ring2 * 0.65;
-  float flash = burst * burst * exp(-len * 1.2) * 0.45 + uBurst * exp(-len * 1.25) * 0.3;
+  float ring = mix(
+    ring1 + ring2 * 0.65,
+    exp(-pow((len - uIntro * 1.15) * 4.2, 2.0)) * (1.0 - uIntro) * 0.55,
+    mood
+  );
+  float flash = (burst * burst * exp(-len * 1.2) * 0.45 + uBurst * exp(-len * 1.25) * 0.3);
+  flash *= 1.0 - 0.92 * mood;
 
-  // 向上飘动的星点（两层速度不同）
-  float stars = sparkles(p + vec2(t * 0.028, -t * 0.085), t, 5.5) * 0.95;
-  stars += sparkles(p * 1.37 + vec2(1.7 - t * 0.02, 3.1 - t * 0.055), t * 0.83, 4.3) * 0.7;
-  stars += sparkles(p * 0.9 + vec2(4.2 + t * 0.012, 1.4 - t * 0.038), t * 1.17, 3.1) * 0.45;
+  // 飘动的星点（庆祝向上，安慰慢慢向下垂）
+  float starTime = tt * 1.1;
+  float stars = sparkles(p + vec2(tt * 0.028, mix(-tt * 0.085, tt * 0.018, mood)), starTime, 5.5) * 0.95;
+  stars += sparkles(p * 1.37 + vec2(1.7 - tt * 0.02, 3.1 + mix(-tt * 0.055, tt * 0.012, mood)), starTime * 0.83, 4.3) * 0.7;
+  stars += sparkles(p * 0.9 + vec2(4.2 + tt * 0.012, 1.4 + mix(-tt * 0.038, tt * 0.01, mood)), starTime * 1.17, 3.1) * 0.45;
   float starMask = smoothstep(0.08, 0.55, len) * smoothstep(1.9, 0.65, len);
-  stars *= starMask * (1.0 + burst * 2.2 + uBurst * 0.5);
+  stars *= starMask * mix(1.0 + burst * 2.2 + uBurst * 0.5, 0.6 + uBurst * 0.1, mood);
 
-  vec3 deep = vec3(0.133, 0.459, 0.365);
-  vec3 bright = vec3(0.337, 0.686, 0.576);
-  vec3 cream = vec3(0.965, 0.89, 0.78);
-  vec3 warm = vec3(0.827, 0.631, 0.518);
+  vec3 deep = mix(vec3(0.133, 0.459, 0.365), vec3(0.29, 0.34, 0.32), mood);
+  vec3 bright = mix(vec3(0.337, 0.686, 0.576), vec3(0.55, 0.71, 0.66), mood);
+  vec3 cream = mix(vec3(0.965, 0.89, 0.78), vec3(0.94, 0.92, 0.87), mood);
+  vec3 warm = mix(vec3(0.827, 0.631, 0.518), vec3(0.77, 0.67, 0.58), mood);
 
   vec3 col = mix(deep, bright, clamp(n2, 0.0, 1.0));
   col = mix(col, warm, smoothstep(0.55, 0.95, rays + stars * 0.4));
@@ -185,8 +198,11 @@ export function createMilestoneGlow(
   const uIntensity = gl.getUniformLocation(program, 'uIntensity')
   const uFocus = gl.getUniformLocation(program, 'uFocus')
   const uBurst = gl.getUniformLocation(program, 'uBurst')
+  const uTone = gl.getUniformLocation(program, 'uTone')
 
   const align = options.align ?? 'left'
+  const tone = options.tone ?? 'celebrate'
+  const toneValue = tone === 'comfort' ? 1 : 0
   const intensity = options.intensity ?? 1
   const focusX = align === 'left' ? 0.16 : 0.5
   const focusY = 0.5
@@ -221,11 +237,13 @@ export function createMilestoneGlow(
     if (destroyed || width === 0 || height === 0) return
     if (!introStartedAt) introStartedAt = now
     const elapsed = Math.max(0, (now - introStartedAt) / 1000)
-    const intro = reduceMotion ? 1 : Math.min(1, elapsed / 1.05)
+    const introDuration = tone === 'comfort' ? 1.45 : 1.05
+    const intro = reduceMotion ? 1 : Math.min(1, elapsed / introDuration)
     const easedIntro = 1 - Math.pow(1 - intro, 3)
     const time = reduceMotion ? 1.6 : elapsed
     const cycle = elapsed % 5.8
-    const burst = reduceMotion || cycle >= 1.5 ? 0 : Math.pow(1 - cycle / 1.5, 2)
+    const burst =
+      reduceMotion || tone === 'comfort' || cycle >= 1.5 ? 0 : Math.pow(1 - cycle / 1.5, 2)
 
     gl.useProgram(program)
     gl.viewport(0, 0, width, height)
@@ -237,6 +255,7 @@ export function createMilestoneGlow(
     gl.uniform1f(uIntensity, intensity)
     gl.uniform2f(uFocus, focusX, focusY)
     gl.uniform1f(uBurst, burst)
+    gl.uniform1f(uTone, toneValue)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 

@@ -56,6 +56,11 @@
                     size="sm"
                     :animated="false"
                   />
+                  <ComfortBadge
+                    v-else-if="taskOutcomeComfort(task)"
+                    size="sm"
+                    :animated="false"
+                  />
                   {{ taskOutcomeLabel(task) }}
                 </span>
               </div>
@@ -142,6 +147,11 @@
                 >
                   <MilestoneBadge
                     v-if="taskOutcomeMilestone(task)"
+                    size="sm"
+                    :animated="false"
+                  />
+                  <ComfortBadge
+                    v-else-if="taskOutcomeComfort(task)"
                     size="sm"
                     :animated="false"
                   />
@@ -440,8 +450,14 @@ import DumpOptionsManager from '@/components/DumpOptionsManager.vue'
 import CloudLoginModal from '@/components/CloudLoginModal.vue'
 import { buildBackupFile, downloadBackup, readBackupFile } from '@/utils/localBackup'
 import type { Task, BackupFile } from '@/types'
-import { getTaskOutcomeLabel, getTaskPhaseLabel, isMilestoneOutcome } from '@/utils/taskStatus'
+import {
+  getTaskOutcomeLabel,
+  getTaskPhaseLabel,
+  isComfortOutcome,
+  isMilestoneOutcome
+} from '@/utils/taskStatus'
 import MilestoneBadge from '@/components/MilestoneBadge.vue'
+import ComfortBadge from '@/components/ComfortBadge.vue'
 import type { CloudBackupRecord } from '@/utils/cloudBackup'
 
 const router = useRouter()
@@ -528,6 +544,8 @@ const taskPhaseClass = (task: Task) => {
 const taskOutcomeLabel = (task: Task) => getTaskOutcomeLabel(store.getTaskOutcome(task))
 
 const taskOutcomeMilestone = (task: Task) => isMilestoneOutcome(store.getTaskOutcome(task))
+
+const taskOutcomeComfort = (task: Task) => isComfortOutcome(store.getTaskOutcome(task))
 
 const taskOutcomeClass = (task: Task) => {
   const outcome = store.getTaskOutcome(task)

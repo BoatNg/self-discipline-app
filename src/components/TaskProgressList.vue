@@ -16,7 +16,7 @@
         v-for="progress in taskProgresses"
         :key="progress.taskId"
         class="card card-hover cursor-pointer p-4"
-        :class="{ 'milestone-card': isMilestone(progress) }"
+        :class="{ 'milestone-card': isMilestone(progress), 'comfort-card': isComfort(progress) }"
         @click="$emit('task-click', progress.taskId)"
       >
         <div class="flex items-center justify-between gap-4">
@@ -120,6 +120,29 @@
           </div>
         </div>
 
+        <div
+          v-if="isComfort(progress)"
+          class="comfort-banner relative mb-4 mt-3 overflow-hidden rounded-xl border border-calm-200 bg-calm-50/70 px-3.5 py-3"
+        >
+          <MilestoneGlow tone="comfort" align="left" :intensity="0.85" />
+          <div class="relative z-10 flex items-center gap-3.5">
+            <ComfortBadge size="lg" />
+            <div class="min-w-0 flex-1">
+              <p class="text-[11px] font-medium tracking-[0.14em] text-calm-500">
+                {{ getComfortKicker(progress.outcome) }}
+              </p>
+              <p
+                class="mt-0.5 text-[20px] font-semibold leading-tight tracking-tight text-calm-700"
+              >
+                {{ getTaskOutcomeLabel(progress.outcome) }}
+              </p>
+              <p class="mt-1 text-[12px] leading-relaxed text-calm-500">
+                {{ getComfortLine(progress.outcome) }}
+              </p>
+            </div>
+          </div>
+        </div>
+
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between text-[11px] text-calm-400">
             <span v-if="progress.phase === 'ENDED'">
@@ -128,7 +151,7 @@
             <span v-else>本次任务共 {{ progress.targetDays }} 天</span>
 
             <span v-if="progress.phase === 'ENDED'">
-              {{ isMilestone(progress) ? '目标达成' : getTaskOutcomeLabel(progress.outcome) }}
+              {{ isMilestone(progress) ? '目标达成' : '先到这里' }}
             </span>
             <span v-else-if="progress.streakDays < progress.targetDays">
               还差 {{ progress.targetDays - progress.streakDays }} 天
@@ -150,9 +173,16 @@
 
 <script setup lang="ts">
 import type { TaskProgress } from '@/types'
-import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
+import {
+  getComfortKicker,
+  getComfortLine,
+  getTaskOutcomeLabel,
+  isComfortOutcome,
+  isMilestoneOutcome
+} from '@/utils/taskStatus'
 import MilestoneBadge from './MilestoneBadge.vue'
 import MilestoneGlow from './MilestoneGlow.vue'
+import ComfortBadge from './ComfortBadge.vue'
 
 interface Props {
   taskProgresses: TaskProgress[]
@@ -184,6 +214,9 @@ const getProgressBarClass = (streakDays: number) => {
 const isMilestone = (progress: TaskProgress) =>
   progress.phase === 'ENDED' && isMilestoneOutcome(progress.outcome)
 
+const isComfort = (progress: TaskProgress) =>
+  progress.phase === 'ENDED' && isComfortOutcome(progress.outcome)
+
 const getProgressWidth = (streakDays: number, targetDays: number) => {
   const percentage = targetDays > 0 ? (streakDays / targetDays) * 100 : 0
   return `${Math.max(0, Math.min(percentage, 100))}%`
@@ -202,6 +235,26 @@ const getProgressWidth = (streakDays: number, targetDays: number) => {
 
 .milestone-banner {
   animation: milestone-banner-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.comfort-card {
+  border-color: #e3e6e4;
+  background: linear-gradient(180deg, #ffffff 0%, #f7f9f8 100%);
+}
+
+.comfort-banner {
+  animation: comfort-banner-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes comfort-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .milestone-banner::after {
@@ -244,7 +297,8 @@ const getProgressWidth = (streakDays: number, targetDays: number) => {
 
 @media (prefers-reduced-motion: reduce) {
   .milestone-banner,
-  .milestone-banner::after {
+  .milestone-banner::after,
+  .comfort-banner {
     animation: none;
   }
 }

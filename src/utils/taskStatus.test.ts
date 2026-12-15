@@ -4,8 +4,11 @@ import {
   getTaskCompletedDays,
   getTaskOutcome,
   getTaskPhase,
+  getComfortKicker,
+  getComfortLine,
   getTaskPlanDays,
   getTaskTargetDays,
+  isComfortOutcome,
   isMilestoneOutcome
 } from './taskStatus'
 
@@ -99,6 +102,17 @@ describe('task status helpers', () => {
     expect(isMilestoneOutcome('FAILED')).toBe(false)
     expect(isMilestoneOutcome('RELAPSED')).toBe(false)
     expect(isMilestoneOutcome(null)).toBe(false)
+  })
+
+  it('recognizes caring outcomes and their copy', () => {
+    expect(isComfortOutcome('FAILED')).toBe(true)
+    expect(isComfortOutcome('RELAPSED')).toBe(true)
+    expect(isComfortOutcome('COMPLETED')).toBe(false)
+    expect(isComfortOutcome(null)).toBe(false)
+    expect(getComfortKicker('RELAPSED')).toBe('这轮先停一停')
+    expect(getComfortKicker('FAILED')).toBe('这次先到这里')
+    expect(getComfortLine('FAILED')).toContain('算数')
+    expect(getComfortLine('RELAPSED')).toContain('不代表前功尽弃')
   })
 
   it('decides DONT_WANT outcome by relapses inside the task period', () => {

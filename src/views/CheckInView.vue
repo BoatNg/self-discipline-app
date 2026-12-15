@@ -41,21 +41,42 @@
             :class="
               isMilestoneResult
                 ? 'milestone-result border border-primary-100 bg-primary-50/70'
-                : 'bg-calm-50'
+                : isComfortResult
+                  ? 'comfort-result border border-calm-200 bg-calm-50/70'
+                  : 'bg-calm-50'
             "
           >
             <MilestoneGlow v-if="isMilestoneResult" align="center" />
+            <MilestoneGlow
+              v-else-if="isComfortResult"
+              tone="comfort"
+              align="center"
+              :intensity="0.85"
+            />
             <div class="relative z-10">
               <MilestoneBadge v-if="isMilestoneResult" size="xl" class="mx-auto" />
+              <ComfortBadge v-else-if="isComfortResult" size="xl" class="mx-auto" />
               <p
                 v-if="isMilestoneResult"
                 class="mt-3 text-[11px] font-medium tracking-[0.18em] text-primary-600"
               >
                 里程碑达成
               </p>
+              <p
+                v-else-if="isComfortResult"
+                class="mt-3 text-[11px] font-medium tracking-[0.14em] text-calm-500"
+              >
+                {{ comfortKicker }}
+              </p>
               <div
                 v-if="isMilestoneResult"
                 class="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-primary-800"
+              >
+                {{ finalStatusText }}
+              </div>
+              <div
+                v-else-if="isComfortResult"
+                class="mt-1 text-[20px] font-semibold leading-tight tracking-tight text-calm-700"
               >
                 {{ finalStatusText }}
               </div>
@@ -77,6 +98,12 @@
                 任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
                 {{ taskStats?.resistedCount || 0 }} 次
               </div>
+              <p
+                v-if="isComfortResult"
+                class="mt-2 text-[12px] leading-relaxed text-calm-500"
+              >
+                {{ comfortLine }}
+              </p>
             </div>
           </div>
 
@@ -148,9 +175,16 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { Task } from '@/types'
-import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
+import {
+  getComfortKicker,
+  getComfortLine,
+  getTaskOutcomeLabel,
+  isComfortOutcome,
+  isMilestoneOutcome
+} from '@/utils/taskStatus'
 import MilestoneBadge from '@/components/MilestoneBadge.vue'
 import MilestoneGlow from '@/components/MilestoneGlow.vue'
+import ComfortBadge from '@/components/ComfortBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -182,6 +216,12 @@ const taskStats = computed(() => {
 })
 
 const isMilestoneResult = computed(() => isMilestoneOutcome(taskOutcome.value))
+
+const isComfortResult = computed(() => isComfortOutcome(taskOutcome.value))
+
+const comfortKicker = computed(() => getComfortKicker(taskOutcome.value))
+
+const comfortLine = computed(() => getComfortLine(taskOutcome.value))
 
 const statusText = computed(() => {
   switch (taskPhase.value) {
@@ -331,6 +371,21 @@ const goBack = () => {
   animation: milestone-result-in 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 
+.comfort-result {
+  animation: comfort-result-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes comfort-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .milestone-result::after {
   content: '';
   position: absolute;
@@ -371,7 +426,8 @@ const goBack = () => {
 
 @media (prefers-reduced-motion: reduce) {
   .milestone-result,
-  .milestone-result::after {
+  .milestone-result::after,
+  .comfort-result {
     animation: none;
   }
 }

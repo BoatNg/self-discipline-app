@@ -109,6 +109,20 @@ export function isMilestoneOutcome(outcome: TaskOutcome | null): boolean {
   return outcome === 'COMPLETED' || outcome === 'HELD'
 }
 
+export function isComfortOutcome(outcome: TaskOutcome | null): boolean {
+  return outcome === 'FAILED' || outcome === 'RELAPSED'
+}
+
+export function getComfortKicker(outcome: TaskOutcome | null): string {
+  return outcome === 'RELAPSED' ? '这轮先停一停' : '这次先到这里'
+}
+
+export function getComfortLine(outcome: TaskOutcome | null): string {
+  return outcome === 'RELAPSED'
+    ? '一次反复不代表前功尽弃，缓一缓，想继续时再出发。'
+    : '没走完也没关系，走过的每一天都算数。'
+}
+
 export function getTaskOutcomeLabel(outcome: TaskOutcome | null): string {
   switch (outcome) {
     case 'COMPLETED':
