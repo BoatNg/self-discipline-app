@@ -48,9 +48,14 @@
                 </span>
                 <span
                   v-if="taskOutcomeLabel(task)"
-                  class="ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  class="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                   :class="taskOutcomeClass(task)"
                 >
+                  <MilestoneBadge
+                    v-if="taskOutcomeMilestone(task)"
+                    size="sm"
+                    :animated="false"
+                  />
                   {{ taskOutcomeLabel(task) }}
                 </span>
               </div>
@@ -132,9 +137,14 @@
                 </span>
                 <span
                   v-if="taskOutcomeLabel(task)"
-                  class="ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                  class="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
                   :class="taskOutcomeClass(task)"
                 >
+                  <MilestoneBadge
+                    v-if="taskOutcomeMilestone(task)"
+                    size="sm"
+                    :animated="false"
+                  />
                   {{ taskOutcomeLabel(task) }}
                 </span>
               </div>
@@ -430,7 +440,8 @@ import DumpOptionsManager from '@/components/DumpOptionsManager.vue'
 import CloudLoginModal from '@/components/CloudLoginModal.vue'
 import { buildBackupFile, downloadBackup, readBackupFile } from '@/utils/localBackup'
 import type { Task, BackupFile } from '@/types'
-import { getTaskOutcomeLabel, getTaskPhaseLabel } from '@/utils/taskStatus'
+import { getTaskOutcomeLabel, getTaskPhaseLabel, isMilestoneOutcome } from '@/utils/taskStatus'
+import MilestoneBadge from '@/components/MilestoneBadge.vue'
 import type { CloudBackupRecord } from '@/utils/cloudBackup'
 
 const router = useRouter()
@@ -515,6 +526,8 @@ const taskPhaseClass = (task: Task) => {
 }
 
 const taskOutcomeLabel = (task: Task) => getTaskOutcomeLabel(store.getTaskOutcome(task))
+
+const taskOutcomeMilestone = (task: Task) => isMilestoneOutcome(store.getTaskOutcome(task))
 
 const taskOutcomeClass = (task: Task) => {
   const outcome = store.getTaskOutcome(task)

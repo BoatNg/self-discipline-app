@@ -105,6 +105,10 @@ export function getTaskOutcome(
   return hasRelapse ? 'RELAPSED' : 'HELD'
 }
 
+export function isMilestoneOutcome(outcome: TaskOutcome | null): boolean {
+  return outcome === 'COMPLETED' || outcome === 'HELD'
+}
+
 export function getTaskOutcomeLabel(outcome: TaskOutcome | null): string {
   switch (outcome) {
     case 'COMPLETED':

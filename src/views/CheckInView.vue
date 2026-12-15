@@ -37,15 +37,41 @@
 
           <div
             v-if="taskPhase === 'ENDED'"
-            class="rounded-xl bg-calm-50 px-4 py-4 text-center"
+            class="rounded-xl px-4 py-5 text-center"
+            :class="
+              isMilestoneResult
+                ? 'milestone-result border border-primary-100 bg-primary-50/70'
+                : 'bg-calm-50'
+            "
           >
-            <div class="text-[15px] font-semibold" :class="finalStatusClass">
+            <MilestoneBadge v-if="isMilestoneResult" size="xl" class="mx-auto" />
+            <p
+              v-if="isMilestoneResult"
+              class="mt-3 text-[11px] font-medium tracking-[0.18em] text-primary-600"
+            >
+              里程碑达成
+            </p>
+            <div
+              v-if="isMilestoneResult"
+              class="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-primary-800"
+            >
               {{ finalStatusText }}
             </div>
-            <div v-if="task?.type === 'DO_WANT'" class="mt-1.5 text-[12px] text-calm-500">
+            <div v-else class="text-[15px] font-semibold" :class="finalStatusClass">
+              {{ finalStatusText }}
+            </div>
+            <div
+              v-if="task?.type === 'DO_WANT'"
+              class="mt-2 text-[12px]"
+              :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
+            >
               任务已结束 · 完成 {{ completedDays }}/{{ targetDays }} 天 ({{ completionPercentage }}%)
             </div>
-            <div v-else class="mt-1.5 text-[12px] text-calm-500">
+            <div
+              v-else
+              class="mt-2 text-[12px]"
+              :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
+            >
               任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
               {{ taskStats?.resistedCount || 0 }} 次
             </div>
@@ -119,7 +145,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { Task } from '@/types'
-import { getTaskOutcomeLabel } from '@/utils/taskStatus'
+import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
+import MilestoneBadge from '@/components/MilestoneBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -149,6 +176,8 @@ const taskStats = computed(() => {
   if (!task.value) return undefined
   return store.getTaskStats(task.value.id)
 })
+
+const isMilestoneResult = computed(() => isMilestoneOutcome(taskOutcome.value))
 
 const statusText = computed(() => {
   switch (taskPhase.value) {
@@ -294,5 +323,24 @@ const goBack = () => {
 </script>
 
 <style scoped>
-/* 自定义样式 */
+.milestone-result {
+  animation: milestone-result-in 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes milestone-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .milestone-result {
+    animation: none;
+  }
+}
 </style>

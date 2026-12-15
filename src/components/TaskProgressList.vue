@@ -16,6 +16,7 @@
         v-for="progress in taskProgresses"
         :key="progress.taskId"
         class="card card-hover cursor-pointer p-4"
+        :class="{ 'milestone-card': isMilestone(progress) }"
         @click="$emit('task-click', progress.taskId)"
       >
         <div class="flex items-center justify-between gap-4">
@@ -96,6 +97,26 @@
           </div>
         </div>
 
+        <div
+          v-if="isMilestone(progress)"
+          class="milestone-banner mb-4 mt-3 flex items-center gap-3.5 rounded-xl border border-primary-100 bg-primary-50/70 px-3.5 py-3"
+        >
+          <MilestoneBadge size="lg" />
+          <div class="min-w-0">
+            <p class="text-[11px] font-medium tracking-[0.16em] text-primary-600">里程碑达成</p>
+            <p
+              class="mt-0.5 text-[20px] font-semibold leading-tight tracking-tight text-primary-800"
+            >
+              {{ getTaskOutcomeLabel(progress.outcome) }}
+            </p>
+          </div>
+          <span
+            class="ml-auto shrink-0 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-primary-700"
+          >
+            共 {{ progress.targetDays }} 天
+          </span>
+        </div>
+
         <div class="mt-3">
           <div class="mb-1.5 flex items-center justify-between text-[11px] text-calm-400">
             <span v-if="progress.phase === 'ENDED'">
@@ -104,7 +125,7 @@
             <span v-else>本次任务共 {{ progress.targetDays }} 天</span>
 
             <span v-if="progress.phase === 'ENDED'">
-              {{ getTaskOutcomeLabel(progress.outcome) }}
+              {{ isMilestone(progress) ? '目标达成' : getTaskOutcomeLabel(progress.outcome) }}
             </span>
             <span v-else-if="progress.streakDays < progress.targetDays">
               还差 {{ progress.targetDays - progress.streakDays }} 天
@@ -126,7 +147,8 @@
 
 <script setup lang="ts">
 import type { TaskProgress } from '@/types'
-import { getTaskOutcomeLabel } from '@/utils/taskStatus'
+import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
+import MilestoneBadge from './MilestoneBadge.vue'
 
 interface Props {
   taskProgresses: TaskProgress[]
@@ -155,6 +177,9 @@ const getProgressBarClass = (streakDays: number) => {
   return 'bg-calm-400'
 }
 
+const isMilestone = (progress: TaskProgress) =>
+  progress.phase === 'ENDED' && isMilestoneOutcome(progress.outcome)
+
 const getProgressWidth = (streakDays: number, targetDays: number) => {
   const percentage = targetDays > 0 ? (streakDays / targetDays) * 100 : 0
   return `${Math.max(0, Math.min(percentage, 100))}%`
@@ -164,5 +189,31 @@ const getProgressWidth = (streakDays: number, targetDays: number) => {
 <style scoped>
 .card {
   @apply bg-white rounded-xl p-4 border border-calm-200;
+}
+
+.milestone-card {
+  border-color: #b9e1d0;
+  background: linear-gradient(180deg, #ffffff 0%, #f4fbf8 100%);
+}
+
+.milestone-banner {
+  animation: milestone-banner-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@keyframes milestone-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .milestone-banner {
+    animation: none;
+  }
 }
 </style>

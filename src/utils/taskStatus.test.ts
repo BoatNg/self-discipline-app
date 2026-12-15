@@ -5,7 +5,8 @@ import {
   getTaskOutcome,
   getTaskPhase,
   getTaskPlanDays,
-  getTaskTargetDays
+  getTaskTargetDays,
+  isMilestoneOutcome
 } from './taskStatus'
 
 const day = (month: number, date: number, hour = 0, minute = 0) =>
@@ -90,6 +91,14 @@ describe('task status helpers', () => {
 
     expect(getTaskOutcome(task, [], enough, day(12, 15, 9))).toBe('COMPLETED')
     expect(getTaskOutcome(task, [], notEnough, day(12, 15, 9))).toBe('FAILED')
+  })
+
+  it('recognizes positive milestone outcomes', () => {
+    expect(isMilestoneOutcome('COMPLETED')).toBe(true)
+    expect(isMilestoneOutcome('HELD')).toBe(true)
+    expect(isMilestoneOutcome('FAILED')).toBe(false)
+    expect(isMilestoneOutcome('RELAPSED')).toBe(false)
+    expect(isMilestoneOutcome(null)).toBe(false)
   })
 
   it('decides DONT_WANT outcome by relapses inside the task period', () => {
