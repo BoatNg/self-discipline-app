@@ -85,7 +85,9 @@ const sizeClass = computed(() => {
 }
 
 .is-animated .badge-svg {
-  animation: badge-pop 0.65s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+  animation:
+    badge-pop 0.65s cubic-bezier(0.22, 1.3, 0.36, 1) both,
+    badge-sway 4.8s ease-in-out 0.75s infinite;
 }
 
 .is-animated .rays {
@@ -120,6 +122,16 @@ const sizeClass = computed(() => {
   100% {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes badge-sway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
   }
 }
 

@@ -99,22 +99,25 @@
 
         <div
           v-if="isMilestone(progress)"
-          class="milestone-banner mb-4 mt-3 flex items-center gap-3.5 rounded-xl border border-primary-100 bg-primary-50/70 px-3.5 py-3"
+          class="milestone-banner relative mb-4 mt-3 overflow-hidden rounded-xl border border-primary-100 bg-primary-50/70 px-3.5 py-3"
         >
-          <MilestoneBadge size="lg" />
-          <div class="min-w-0">
-            <p class="text-[11px] font-medium tracking-[0.16em] text-primary-600">里程碑达成</p>
-            <p
-              class="mt-0.5 text-[20px] font-semibold leading-tight tracking-tight text-primary-800"
+          <MilestoneGlow align="left" />
+          <div class="relative z-10 flex items-center gap-3.5">
+            <MilestoneBadge size="lg" />
+            <div class="min-w-0">
+              <p class="text-[11px] font-medium tracking-[0.16em] text-primary-600">里程碑达成</p>
+              <p
+                class="mt-0.5 text-[20px] font-semibold leading-tight tracking-tight text-primary-800"
+              >
+                {{ getTaskOutcomeLabel(progress.outcome) }}
+              </p>
+            </div>
+            <span
+              class="ml-auto shrink-0 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-primary-700"
             >
-              {{ getTaskOutcomeLabel(progress.outcome) }}
-            </p>
+              共 {{ progress.targetDays }} 天
+            </span>
           </div>
-          <span
-            class="ml-auto shrink-0 rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-medium text-primary-700"
-          >
-            共 {{ progress.targetDays }} 天
-          </span>
         </div>
 
         <div class="mt-3">
@@ -149,6 +152,7 @@
 import type { TaskProgress } from '@/types'
 import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
 import MilestoneBadge from './MilestoneBadge.vue'
+import MilestoneGlow from './MilestoneGlow.vue'
 
 interface Props {
   taskProgresses: TaskProgress[]
@@ -200,6 +204,33 @@ const getProgressWidth = (streakDays: number, targetDays: number) => {
   animation: milestone-banner-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 
+.milestone-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 36%,
+    rgba(255, 255, 255, 0.62) 50%,
+    transparent 64%
+  );
+  transform: translateX(-135%);
+  animation: milestone-shimmer 5.4s ease-in-out 0.9s infinite;
+}
+
+@keyframes milestone-shimmer {
+  0%,
+  62% {
+    transform: translateX(-135%);
+  }
+  84%,
+  100% {
+    transform: translateX(135%);
+  }
+}
+
 @keyframes milestone-banner-in {
   from {
     opacity: 0;
@@ -212,7 +243,8 @@ const getProgressWidth = (streakDays: number, targetDays: number) => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .milestone-banner {
+  .milestone-banner,
+  .milestone-banner::after {
     animation: none;
   }
 }

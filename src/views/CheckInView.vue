@@ -37,43 +37,46 @@
 
           <div
             v-if="taskPhase === 'ENDED'"
-            class="rounded-xl px-4 py-5 text-center"
+            class="relative overflow-hidden rounded-xl px-4 py-5 text-center"
             :class="
               isMilestoneResult
                 ? 'milestone-result border border-primary-100 bg-primary-50/70'
                 : 'bg-calm-50'
             "
           >
-            <MilestoneBadge v-if="isMilestoneResult" size="xl" class="mx-auto" />
-            <p
-              v-if="isMilestoneResult"
-              class="mt-3 text-[11px] font-medium tracking-[0.18em] text-primary-600"
-            >
-              里程碑达成
-            </p>
-            <div
-              v-if="isMilestoneResult"
-              class="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-primary-800"
-            >
-              {{ finalStatusText }}
-            </div>
-            <div v-else class="text-[15px] font-semibold" :class="finalStatusClass">
-              {{ finalStatusText }}
-            </div>
-            <div
-              v-if="task?.type === 'DO_WANT'"
-              class="mt-2 text-[12px]"
-              :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
-            >
-              任务已结束 · 完成 {{ completedDays }}/{{ targetDays }} 天 ({{ completionPercentage }}%)
-            </div>
-            <div
-              v-else
-              class="mt-2 text-[12px]"
-              :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
-            >
-              任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
-              {{ taskStats?.resistedCount || 0 }} 次
+            <MilestoneGlow v-if="isMilestoneResult" align="center" />
+            <div class="relative z-10">
+              <MilestoneBadge v-if="isMilestoneResult" size="xl" class="mx-auto" />
+              <p
+                v-if="isMilestoneResult"
+                class="mt-3 text-[11px] font-medium tracking-[0.18em] text-primary-600"
+              >
+                里程碑达成
+              </p>
+              <div
+                v-if="isMilestoneResult"
+                class="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-primary-800"
+              >
+                {{ finalStatusText }}
+              </div>
+              <div v-else class="text-[15px] font-semibold" :class="finalStatusClass">
+                {{ finalStatusText }}
+              </div>
+              <div
+                v-if="task?.type === 'DO_WANT'"
+                class="mt-2 text-[12px]"
+                :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
+              >
+                任务已结束 · 完成 {{ completedDays }}/{{ targetDays }} 天 ({{ completionPercentage }}%)
+              </div>
+              <div
+                v-else
+                class="mt-2 text-[12px]"
+                :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
+              >
+                任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
+                {{ taskStats?.resistedCount || 0 }} 次
+              </div>
             </div>
           </div>
 
@@ -147,6 +150,7 @@ import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { Task } from '@/types'
 import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
 import MilestoneBadge from '@/components/MilestoneBadge.vue'
+import MilestoneGlow from '@/components/MilestoneGlow.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -327,6 +331,33 @@ const goBack = () => {
   animation: milestone-result-in 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 
+.milestone-result::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 66%
+  );
+  transform: translateX(-135%);
+  animation: milestone-result-shimmer 6.2s ease-in-out 1.1s infinite;
+}
+
+@keyframes milestone-result-shimmer {
+  0%,
+  64% {
+    transform: translateX(-135%);
+  }
+  86%,
+  100% {
+    transform: translateX(135%);
+  }
+}
+
 @keyframes milestone-result-in {
   from {
     opacity: 0;
@@ -339,7 +370,8 @@ const goBack = () => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .milestone-result {
+  .milestone-result,
+  .milestone-result::after {
     animation: none;
   }
 }
