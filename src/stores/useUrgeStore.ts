@@ -295,6 +295,13 @@ export const useUrgeStore = defineStore(
       return tasks.value.filter((task) => isTaskExpired(task))
     })
 
+    // 可关联的「克」任务：启用且进行中，已结束/未开始的不再出现在干预结果里
+    const activeDontWantTasks = computed(() => {
+      return tasks.value.filter(
+        (task) => task.type === 'DONT_WANT' && task.isEnabled && isTaskActive(task)
+      )
+    })
+
     // 新增：获取今日完成打卡数
     const todayCheckInCount = computed(() => {
       return getTodayCheckIns().filter((record) => record.isCompleted).length
@@ -618,6 +625,7 @@ export const useUrgeStore = defineStore(
       taskStats,
       activeTasks,
       expiredTasks,
+      activeDontWantTasks,
       todayCheckInCount,
       todayDoWantCompletionRate,
       taskProgresses,

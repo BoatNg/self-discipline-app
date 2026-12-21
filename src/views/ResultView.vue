@@ -74,8 +74,8 @@
           {{ selectedTaskId ? '更换任务' : '选择「克」任务' }}
         </button>
 
-        <div v-if="store.tasks.filter((t) => t.type === 'DONT_WANT').length === 0" class="mt-3">
-          <p class="mb-2 text-[12px] text-calm-400">还没有「克」类型的任务</p>
+        <div v-if="store.activeDontWantTasks.length === 0" class="mt-3">
+          <p class="mb-2 text-[12px] text-calm-400">还没有进行中的「克」任务</p>
           <button
             @click="showAddTask = true"
             class="btn-secondary w-full text-[13px] text-primary-700"
@@ -166,7 +166,7 @@
 
         <div class="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-4">
           <button
-            v-for="task in store.tasks.filter((t) => t.type === 'DONT_WANT')"
+            v-for="task in store.activeDontWantTasks"
             :key="task.id"
             @click="selectTask(task.id)"
             class="flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors duration-200"
@@ -202,10 +202,10 @@
           </button>
 
           <div
-            v-if="store.tasks.filter((t) => t.type === 'DONT_WANT').length === 0"
+            v-if="store.activeDontWantTasks.length === 0"
             class="rounded-xl border border-dashed border-calm-300 px-4 py-6 text-center text-[13px] text-calm-400"
           >
-            还没有「克」任务
+            还没有进行中的「克」任务
           </div>
         </div>
 
@@ -361,13 +361,13 @@ onMounted(() => {
 
   // 从路由带了任务就优先用它，否则默认关联第一个「克」任务
   if (taskIdFromRoute) {
-    const task = store.tasks.find((t) => t.id === taskIdFromRoute && t.type === 'DONT_WANT')
+    const task = store.activeDontWantTasks.find((t) => t.id === taskIdFromRoute)
     if (task) {
       selectedTaskId.value = taskIdFromRoute
       return
     }
   }
-  const firstDontWant = store.tasks.find((t) => t.type === 'DONT_WANT')
+  const firstDontWant = store.activeDontWantTasks[0]
   if (firstDontWant) selectedTaskId.value = firstDontWant.id
 })
 
