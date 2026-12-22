@@ -30,7 +30,18 @@
         <span class="block break-words text-[16px] leading-snug text-calm-900">
           {{ entry.item.content }}
         </span>
-        <span v-if="note" class="mt-0.5 block truncate text-[13px] text-calm-500">{{ note }}</span>
+        <span v-if="hasMeta" class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] leading-none">
+          <span
+            v-if="entry.project"
+            class="inline-block max-w-full truncate rounded-md bg-primary-100 px-1.5 py-0.5 text-[11px] font-medium text-primary-800"
+          >
+            {{ entry.project.title }}
+          </span>
+          <span v-if="entry.isWaiting" class="text-calm-500">
+            等{{ entry.item.waitingFor || '对方' }}
+          </span>
+          <span v-if="entry.item.isHardTime" class="text-calm-500">硬性时间</span>
+        </span>
       </span>
       <span
         class="shrink-0 text-[14px] tabular-nums"
@@ -67,16 +78,10 @@ defineEmits<{
   (e: 'reschedule'): void
 }>()
 
-// 名称下方的一行小字：等谁、属于哪个项目、是否硬性时间
-const note = computed(() => {
+// 名称下方的元信息：项目胶囊标签、等谁、是否硬性时间
+const hasMeta = computed(() => {
   const { item, project, isWaiting } = props.entry
-  return [
-    isWaiting ? `等${item.waitingFor || '对方'}` : '',
-    project?.title ?? '',
-    item.isHardTime ? '硬性时间' : ''
-  ]
-    .filter(Boolean)
-    .join('，')
+  return !!project || isWaiting || item.isHardTime
 })
 
 // 委派到点（或逾期）时，行内直接给「改期」

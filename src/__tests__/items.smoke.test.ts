@@ -685,7 +685,13 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     // 日程顺序：今天（第一组）→ 逾期 → 接下来 7 天
     const scheduleText = wrapper!.text()
     expect(scheduleText).toContain('逾期 1 天')
-    expect(scheduleText).toContain('等张三，进行项目')
+    expect(scheduleText).toContain('等张三')
+    expect(scheduleText).toContain('进行项目')
+    // 项目标签带绿色胶囊与图标，比普通说明文字更醒目
+    const projectTag = wrapper!
+      .findAll('span')
+      .find((s) => s.classes().includes('bg-primary-100') && s.text().includes('进行项目'))
+    expect(projectTag).toBeTruthy()
     expect(scheduleText.indexOf('今天')).toBeLessThan(scheduleText.indexOf('逾期'))
     // 委派到点：行内给出「改期」
     const rescheduleBtn = wrapper!.findAll('button').find((b) => b.text().trim() === '改期')
