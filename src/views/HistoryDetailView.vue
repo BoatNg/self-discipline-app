@@ -1,219 +1,170 @@
 <template>
   <div>
-    <!-- 选项卡 -->
-    <div class="flex border-b border-calm-200 mb-6">
+    <div class="mb-2 flex gap-6" role="tablist" aria-label="记录类型">
       <button
-        @click="activeTab = 'urge'"
-        :class="{
-          'text-calm-800 border-b-2 border-calm-800': activeTab === 'urge',
-          'text-calm-500 hover:text-calm-700': activeTab !== 'urge'
-        }"
-        class="flex-1 py-3 text-center font-medium transition-colors"
+        v-for="tab in TABS"
+        :key="tab.value"
+        type="button"
+        role="tab"
+        :aria-selected="activeTab === tab.value"
+        class="min-h-[48px] text-[24px] font-semibold transition-colors duration-200"
+        :class="activeTab === tab.value ? 'text-calm-900' : 'text-calm-500'"
+        @click="activeTab = tab.value"
       >
-        冲动记录
-      </button>
-      <button
-        @click="activeTab = 'checkin'"
-        :class="{
-          'text-calm-800 border-b-2 border-calm-800': activeTab === 'checkin',
-          'text-calm-500 hover:text-calm-700': activeTab !== 'checkin'
-        }"
-        class="flex-1 py-3 text-center font-medium transition-colors"
-      >
-        打卡记录
+        {{ tab.label }}
       </button>
     </div>
 
-    <!-- 冲动记录 -->
-    <div v-if="activeTab === 'urge'">
-      <div
-        v-if="store.urgeLogs.length === 0"
-        class="rounded-xl border border-dashed border-calm-300 px-5 py-12 text-center"
-      >
-        <p class="text-[14px] text-calm-600">还没有冲动记录</p>
+    <p v-if="groups.length === 0" class="py-16 text-center text-[14px] text-calm-500">
+      {{ activeTab === 'urge' ? '还没有冲动记录' : '还没有打卡记录' }}
+    </p>
 
-      </div>
-
-      <div v-else class="space-y-3">
-        <div
-          v-for="log in store.urgeLogs"
-          :key="log.id"
-          class="card card-hover flex items-center justify-between gap-4 p-4"
+    <section v-for="group in groups" :key="group.label" class="mb-5">
+      <h2 class="text-[14px] font-medium text-calm-500">{{ group.label }}</h2>
+      <ul class="divide-y divide-calm-200">
+        <li
+          v-for="row in group.rows"
+          :key="row.id"
+          class="flex min-h-[60px] items-center gap-3 py-2"
         >
-          <div>
-            <div class="font-medium text-calm-800">
-              {{ formatDate(log.timestamp) }}
-            </div>
-            <div class="text-sm text-calm-500 mt-1" style="max-width: 200px">
-              {{ getInterventionText(log.assignedIntervention) }}
-              {{
-                log.cognitiveTag
-                  ? `· ${log.cognitiveTag}`
-                  : log.triggerReason
-                    ? `· ${log.triggerReason}`
-                    : ''
-              }}
-            </div>
-            <!-- 任务关联显示 -->
-            <div v-if="getTaskName(log.taskId)" class="text-xs text-calm-400 mt-1">
-              {{ getTaskName(log.taskId) }}
-            </div>
+          <span class="w-12 shrink-0 text-[14px] tabular-nums text-calm-500">
+            {{ formatClock(row.timestamp) }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-[16px] text-calm-900">{{ row.title }}</p>
+            <p v-if="row.note" class="truncate text-[13px] text-calm-500">{{ row.note }}</p>
           </div>
-
-          <div class="flex items-center space-x-2">
-            <div
-              :class="{
-                'bg-primary-100 text-primary-900': log.isCompleted && log.outcome === 'resisted',
-                'bg-calm-100 text-calm-800': log.isCompleted && log.outcome === 'relapsed',
-                'bg-clay-100 text-clay-600': log.isCompleted && log.outcome === null,
-                'bg-calm-50 text-calm-500': !log.isCompleted
-              }"
-              class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
+          <span
+            class="shrink-0 text-[14px]"
+            :class="row.good ? 'font-medium text-primary-700' : 'text-calm-500'"
+          >
+            {{ row.result }}
+          </span>
+          <button
+            v-if="activeTab === 'urge'"
+            type="button"
+            aria-label="删除记录"
+            class="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
+            @click="deleteUrgeLog(row.id)"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              aria-hidden="true"
             >
-              {{ getOutcomeText(log.isCompleted, log.outcome) }}
-            </div>
-            <button
-              @click="deleteUrgeLog(log.id)"
-              class="text-calm-400 hover:text-clay-500 transition-colors"
-              title="删除记录"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 打卡记录 -->
-    <div v-if="activeTab === 'checkin'">
-      <div
-        v-if="store.checkInRecords.length === 0"
-        class="rounded-xl border border-dashed border-calm-300 px-5 py-12 text-center"
-      >
-        <p class="text-[14px] text-calm-600">还没有打卡记录</p>
-
-      </div>
-
-      <div v-else class="space-y-3">
-        <div
-          v-for="record in sortedCheckInRecords"
-          :key="record.id"
-          class="card card-hover flex items-center justify-between gap-4 p-4"
-        >
-          <div>
-            <div class="font-medium text-calm-800">
-              {{ formatDate(record.timestamp) }}
-            </div>
-            <div class="text-sm text-calm-500 mt-1">
-              {{ getTaskName(record.taskId) }}
-            </div>
-            <div class="text-xs text-calm-400 mt-1">
-              {{ getCheckInStatusText(record.isCompleted) }}
-            </div>
-          </div>
-
-          <div class="flex items-center space-x-2">
-            <div
-              :class="{
-                'bg-primary-100 text-primary-900': record.isCompleted,
-                'bg-clay-100 text-clay-600': !record.isCompleted
-              }"
-              class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
-            >
-              {{ record.isCompleted ? '成功' : '失败' }}
-            </div>
-            <!-- <button
-              @click="deleteCheckInRecord(record.id)"
-              class="text-calm-400 hover:text-clay-500 transition-colors"
-              title="删除记录"
-            >
-              ✕
-            </button> -->
-          </div>
-        </div>
-      </div>
-    </div>
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import type { InterventionType } from '@/types'
+import { notifyError } from '@/utils/notify'
+import { formatClock } from '@/utils/scheduleGroups'
+import type { InterventionType, Outcome } from '@/types'
+
+type TabName = 'urge' | 'checkin'
+
+interface Row {
+  id: string
+  timestamp: number
+  title: string
+  note: string
+  result: string
+  good: boolean
+}
+
+const TABS: { value: TabName; label: string }[] = [
+  { value: 'urge', label: '冲动' },
+  { value: 'checkin', label: '打卡' }
+]
+
+const INTERVENTION_TEXT: Record<InterventionType, string> = {
+  TIMER: '等待',
+  BREATHE: '呼吸',
+  DUMP: '倾诉',
+  EMOTION: '说出情绪'
+}
 
 const store = useUrgeStore()
-const activeTab = ref<'urge' | 'checkin'>('urge')
-
-const formatDate = (timestamp: number) => {
-  const date = new Date(timestamp)
-  const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const yesterday = new Date(today)
-  yesterday.setDate(yesterday.getDate() - 1)
-
-  if (date >= today) {
-    return `今天 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
-  } else if (date >= yesterday) {
-    return `昨天 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
-  } else {
-    return `${date.getMonth() + 1}月${date.getDate()}日 ${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
-  }
-}
-
-const getInterventionText = (type: InterventionType | null) => {
-  if (!type) return '未选择'
-
-  const interventionMap: Record<InterventionType, string> = {
-    TIMER: '⏰ 3分钟等待',
-    BREATHE: '🌬️ 呼吸练习',
-    DUMP: '🧠 认知卸载',
-    EMOTION: '🎭 情绪标定'
-  }
-  return interventionMap[type]
-}
-
-const getOutcomeText = (isCompleted: boolean, outcome: 'resisted' | 'relapsed' | null) => {
-  if (!isCompleted) {
-    return '未完成'
-  }
-
-  switch (outcome) {
-    case 'resisted':
-      return '扛住了'
-    case 'relapsed':
-      return '没扛住'
-    default:
-      return '未记录'
-  }
-}
+const activeTab = ref<TabName>('urge')
 
 const getTaskName = (taskId: string | undefined) => {
-  if (!taskId || taskId === '') {
-    return null
-  }
-
-  const task = store.tasks.find((t) => t.id === taskId)
-  if (!task) {
-    return '已删除的任务'
-  }
-
-  return task.name
+  if (!taskId) return ''
+  return store.tasks.find((t) => t.id === taskId)?.name ?? '已删除的任务'
 }
 
-const getCheckInStatusText = (isCompleted: boolean) => {
-  return isCompleted ? '打卡成功' : '打卡失败'
+const getOutcomeText = (isCompleted: boolean, outcome: Outcome) => {
+  if (!isCompleted) return '未完成'
+  if (outcome === 'resisted') return '扛住了'
+  if (outcome === 'relapsed') return '没扛住'
+  return '未记录'
 }
 
-// 按时间倒序排列打卡记录
-const sortedCheckInRecords = computed(() => {
-  return [...store.checkInRecords].sort((a, b) => b.timestamp - a.timestamp)
+const rows = computed<Row[]>(() => {
+  const list: Row[] =
+    activeTab.value === 'urge'
+      ? store.urgeLogs.map((log) => ({
+          id: log.id,
+          timestamp: log.timestamp,
+          title: log.assignedIntervention ? INTERVENTION_TEXT[log.assignedIntervention] : '冲动',
+          note: [
+            getTaskName(log.taskId),
+            log.cognitiveTag || log.emotionTag?.split('|').join('、') || log.triggerReason
+          ]
+            .filter(Boolean)
+            .join('，'),
+          result: getOutcomeText(log.isCompleted, log.outcome),
+          good: log.isCompleted && log.outcome === 'resisted'
+        }))
+      : store.checkInRecords.map((record) => ({
+          id: record.id,
+          timestamp: record.timestamp,
+          title: getTaskName(record.taskId),
+          note: '',
+          result: record.isCompleted ? '已打卡' : '未完成',
+          good: record.isCompleted
+        }))
+  return list.sort((a, b) => b.timestamp - a.timestamp)
 })
 
-const deleteUrgeLog = (id: string) => {
-  store.deleteUrgeLog(id)
+const formatDay = (timestamp: number) => {
+  const date = new Date(timestamp)
+  const now = new Date()
+  const dayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const ago = Math.round((dayOf(now) - dayOf(date)) / (24 * 60 * 60 * 1000))
+  if (ago === 0) return '今天'
+  if (ago === 1) return '昨天'
+  const year = date.getFullYear() === now.getFullYear() ? '' : `${date.getFullYear()}年`
+  return `${year}${date.getMonth() + 1}月${date.getDate()}日`
 }
 
-// const deleteCheckInRecord = (id: string) => {
-//   store.deleteCheckInRecord(id)
-// }
+const groups = computed(() => {
+  const result: { label: string; rows: Row[] }[] = []
+  for (const row of rows.value) {
+    const label = formatDay(row.timestamp)
+    const last = result[result.length - 1]
+    if (last?.label === label) last.rows.push(row)
+    else result.push({ label, rows: [row] })
+  }
+  return result
+})
+
+const deleteUrgeLog = async (id: string) => {
+  try {
+    await store.deleteUrgeLog(id)
+  } catch (err) {
+    notifyError(err, '删除记录失败，请稍后重试')
+  }
+}
 </script>

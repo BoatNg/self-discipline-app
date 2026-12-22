@@ -1,131 +1,146 @@
 <template>
-  <div class="history-overview">
-    <!-- 页面标题 -->
-    <div class="mb-6">
-      <p class="eyebrow">记录</p>
-      <h1 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">行为与任务进度</h1>
-    </div>
-
-    <!-- 加载状态 -->
-    <div v-if="isLoading" class="space-y-8">
-      <div class="card animate-pulse">
-        <div class="h-6 bg-calm-200 rounded w-1/3 mb-4"></div>
-        <div class="h-4 bg-calm-200 rounded w-2/3 mb-6"></div>
-        <div class="space-y-3">
-          <div v-for="i in 3" :key="i" class="h-12 bg-calm-100 rounded"></div>
-        </div>
-      </div>
-      <div class="card animate-pulse">
-        <div class="h-6 bg-calm-200 rounded w-1/3 mb-4"></div>
-        <div class="space-y-4">
-          <div v-for="i in 5" :key="i" class="h-16 bg-calm-100 rounded"></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 空状态 -->
-    <div v-else-if="isEmpty" class="card px-6 py-12 text-center">
-      <img :src="meditationImg" alt="" class="mx-auto mb-5 h-40 w-auto select-none" />
-      <h2 class="text-[17px] font-semibold tracking-tight text-calm-900">还没有任务记录</h2>
-      <p class="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-calm-500">
-        创建「修」或「克」任务后，这里会显示每天的进度
-      </p>
-      <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-        <router-link to="/task/create" class="btn-primary">创建任务</router-link>
-        <router-link to="/" class="btn-secondary">返回首页</router-link>
-      </div>
-    </div>
-
-    <!-- 正常内容 -->
-    <div v-else class="space-y-8">
-      <!-- 近一年热力图（GitHub 提交记录风格） -->
-      <ContributionHeatmap :data="heatmapData" class="card" />
-
-      <!-- 任务连续进度 -->
-      <TaskProgressList
-        :task-progresses="store.taskProgresses"
-        @task-click="handleTaskClick"
-        class="card"
+  <div>
+    <WaveHero :peaks="[]" :wave-height="56">
+      <RecordCalendar
+        :month="month"
+        :days="days"
+        :selected-key="selectedKey"
+        @move="moveMonth"
+        @today="goToday"
+        @select="selectedKey = $event"
       />
+    </WaveHero>
 
-      <!-- 详情入口 -->
-      <router-link
-        to="/history/detail"
-        class="mt-8 flex items-center justify-between border-t border-calm-200 pt-4 text-[14px] text-calm-600 transition-colors hover:text-calm-900"
+    <section v-if="selectedDay" class="pb-10 pt-3">
+      <div class="flex min-h-[44px] items-center justify-between gap-3">
+        <h2 class="text-[17px] font-semibold text-calm-900">{{ selectedLabel }}</h2>
+        <router-link
+          v-if="selectedDay.urgeCount > 0"
+          to="/history/detail"
+          class="flex min-h-[44px] items-center text-[14px] tabular-nums text-primary-700"
+        >
+          冲动 {{ selectedDay.urgeCount }}，抗住 {{ selectedDay.resistedCount }}
+        </router-link>
+      </div>
+
+      <p
+        v-if="selectedDay.entries.length === 0"
+        class="py-10 text-center text-[14px] text-calm-500"
       >
-        <span>全部记录</span>
-        <span aria-hidden="true">→</span>
-      </router-link>
-    </div>
+        这天没有安排
+      </p>
 
-    <!-- 规则说明：低频，默认收起 -->
-    <details class="mt-8 border-t border-calm-200 pt-4">
-      <summary class="cursor-pointer text-[12px] text-calm-400">连续天数怎么算</summary>
-      <ul class="mt-2 space-y-1 text-[12px] leading-relaxed text-calm-500">
-        <li>「修」：当天打卡即为成功日</li>
-        <li>「克」：当天没有失败记录即为成功日</li>
-        <li>失败日会让连续天数重新开始，没有记录不算失败</li>
-        <li>任务结束后连续天数按结束日冻结，不再从今天重新计算</li>
+      <ul v-else class="divide-y divide-calm-200">
+        <li
+          v-for="entry in selectedDay.entries"
+          :key="`${entry.kind}-${entry.id}`"
+          class="flex min-h-[56px] items-center gap-3 py-3"
+        >
+          <span class="state" :class="`is-${entry.state}`">
+            <svg
+              v-if="entry.state !== 'open'"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path :d="entry.state === 'done' ? 'm5 12.5 4.5 4.5L19 7.5' : 'M7 7l10 10M17 7 7 17'" />
+            </svg>
+            <span class="sr-only">{{ STATE_TEXT[entry.state] }}</span>
+          </span>
+          <p class="min-w-0 flex-1 break-words text-[16px] leading-snug text-calm-900">
+            {{ entry.title }}
+          </p>
+          <span
+            v-if="entry.time !== null"
+            class="shrink-0 text-[13px] tabular-nums text-calm-500"
+            >{{ formatClock(entry.time) }}</span
+          >
+        </li>
       </ul>
-    </details>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import RecordCalendar from '@/components/RecordCalendar.vue'
+import WaveHero from '@/components/WaveHero.vue'
+import { useItemStore } from '@/stores/useItemStore'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import ContributionHeatmap from '@/components/ContributionHeatmap.vue'
-import { generateHeatmapData } from '@/utils/heatmap'
-import TaskProgressList from '@/components/TaskProgressList.vue'
-import meditationImg from '@/assets/illustrations/meditation.svg'
+import { buildMonthRecords, type DayEntryState } from '@/utils/dayRecords'
+import { formatClock } from '@/utils/scheduleGroups'
+import { generateDateKey } from '@/utils/streakCalculator'
 
-const store = useUrgeStore()
-const isLoading = ref(true)
-
-// 检查是否为空状态
-const isEmpty = computed(() => {
-  return (
-    store.tasks.length === 0 && store.urgeLogs.length === 0 && store.checkInRecords.length === 0
-  )
-})
-
-// 处理任务点击
-const handleTaskClick = (taskId: string) => {
-  // 可以在这里实现跳转到任务详情或相关记录
-  console.log('点击任务:', taskId)
-  // 暂时只记录，后续可以扩展功能
+const STATE_TEXT: Record<DayEntryState, string> = {
+  done: '已完成',
+  missed: '未完成',
+  open: '待完成'
 }
 
-const heatmapData = computed(() =>
-  generateHeatmapData(store.tasks, store.urgeLogs, store.checkInRecords)
+const store = useUrgeStore()
+const itemStore = useItemStore()
+
+const firstOfMonth = (date: Date, offset = 0) =>
+  new Date(date.getFullYear(), date.getMonth() + offset, 1)
+
+const month = ref(firstOfMonth(new Date()))
+const selectedKey = ref(generateDateKey(new Date()))
+
+const days = computed(() =>
+  buildMonthRecords(month.value, {
+    tasks: store.tasks,
+    urgeLogs: store.urgeLogs,
+    checkInRecords: store.checkInRecords,
+    items: itemStore.items
+  })
 )
 
-// 模拟加载
-onMounted(() => {
-  // 数据计算需要时间，延迟显示加载完成
-  setTimeout(() => {
-    isLoading.value = false
-  }, 300)
+const selectedDay = computed(() => days.value.find((day) => day.dateKey === selectedKey.value))
+
+const selectedLabel = computed(() => {
+  const date = selectedDay.value?.date
+  if (!date) return ''
+  const weekday = date.toLocaleDateString('zh-CN', { weekday: 'short' })
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${weekday}`
 })
+
+const goToday = () => {
+  month.value = firstOfMonth(new Date())
+  selectedKey.value = generateDateKey(new Date())
+}
+
+// 翻到本月选中今天，翻到其他月份选中 1 号，下方列表始终有对应的一天
+const moveMonth = (offset: number) => {
+  const next = firstOfMonth(month.value, offset)
+  if (next.getTime() === firstOfMonth(new Date()).getTime()) {
+    goToday()
+    return
+  }
+  month.value = next
+  selectedKey.value = generateDateKey(next)
+}
 </script>
 
 <style scoped>
-.history-overview {
-  @apply pb-8 max-w-none;
+.state {
+  @apply flex h-6 w-6 shrink-0 items-center justify-center rounded-full;
 }
 
-.card {
-  @apply bg-white rounded-xl p-6 border border-calm-200;
+.state.is-done {
+  @apply bg-primary-600 text-white;
 }
 
-/* 平滑动画 */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.3s ease;
+.state.is-missed {
+  @apply bg-clay-100 text-clay-600;
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.state.is-open {
+  @apply border-2 border-calm-300;
 }
 </style>

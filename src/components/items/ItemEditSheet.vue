@@ -1,0 +1,159 @@
+<template>
+  <BaseSheet v-if="item" label="编辑事项" @close="close">
+    <form class="space-y-3" @submit.prevent="save">
+      <input
+        id="edit-content"
+        v-model="form.content"
+        type="text"
+        autocomplete="off"
+        aria-label="内容"
+        class="field-input"
+        :disabled="saving"
+      />
+
+      <input
+        v-if="item.status === 'waiting'"
+        id="edit-waiting-for"
+        v-model="form.waitingFor"
+        type="text"
+        autocomplete="off"
+        aria-label="跟进对象"
+        placeholder="委派给谁"
+        class="field-input"
+        :disabled="saving"
+      />
+
+      <DateTimePicker
+        id="edit-time"
+        v-model="form.timeValue"
+        :aria-label="item.status === 'waiting' ? '跟进时间' : '计划时间'"
+        :disabled="saving"
+      />
+
+      <select
+        id="edit-project"
+        v-model="form.projectId"
+        aria-label="归属项目"
+        class="field-input"
+        :disabled="saving"
+      >
+        <option value="">不属于项目</option>
+        <option v-for="project in projectOptions" :key="project.id" :value="project.id">
+          {{ project.title }}
+        </option>
+      </select>
+
+      <HardTimeCheck
+        v-if="item.status === 'actionable'"
+        id="edit-hard-time"
+        v-model="form.isHardTime"
+        :disabled="saving"
+      />
+
+      <p v-if="error" class="text-[14px] text-clay-600" role="alert">{{ error }}</p>
+
+      <button type="submit" class="btn-primary min-h-[52px] w-full" :disabled="saving">
+        {{ saving ? '保存中...' : '保存' }}
+      </button>
+    </form>
+  </BaseSheet>
+</template>
+
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { useItemStore } from '@/stores/useItemStore'
+import type { Project } from '@/types'
+import BaseSheet from '@/components/ui/BaseSheet.vue'
+import DateTimePicker from '@/components/ui/DateTimePicker.vue'
+import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
+import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'
+
+const props = defineProps<{ itemId: string }>()
+const emit = defineEmits<{ (e: 'close'): void }>()
+
+const store = useItemStore()
+const item = computed(() => store.getItem(props.itemId))
+const saving = ref(false)
+const error = ref('')
+
+const form = reactive({
+  content: '',
+  timeValue: defaultScheduleTimestamp(),
+  isHardTime: false,
+  waitingFor: '',
+  projectId: ''
+})
+
+const projectOptions = computed<Project[]>(() => {
+  const currentId = item.value?.projectId ?? null
+  return store.projects.filter(
+    (project) => !project.archived || (currentId !== null && project.id === currentId)
+  )
+})
+
+watch(
+  () => props.itemId,
+  (id) => {
+    const current = id ? store.getItem(id) : undefined
+    if (!current) return
+    form.content = current.content
+    form.isHardTime = current.isHardTime
+    form.waitingFor = current.waitingFor ?? ''
+    form.projectId = current.projectId ?? ''
+    const ts = current.status === 'waiting' ? current.followUpAt : current.scheduledAt
+    form.timeValue = ts ?? defaultScheduleTimestamp()
+    error.value = ''
+  },
+  { immediate: true }
+)
+
+function close() {
+  if (saving.value) return
+  emit('close')
+}
+
+async function save() {
+  if (saving.value) return
+  const current = item.value
+  if (!current) return
+  const content = form.content.trim()
+  if (!content) {
+    error.value = '事项内容不能为空'
+    return
+  }
+  const ts = form.timeValue
+  if (!Number.isFinite(ts)) {
+    error.value = current.status === 'waiting' ? '请选择跟进时间' : '请选择计划时间'
+    return
+  }
+  if (current.status === 'waiting' && !form.waitingFor.trim()) {
+    error.value = '请填写跟进对象'
+    return
+  }
+
+  error.value = ''
+  saving.value = true
+  try {
+    if (current.status === 'waiting') {
+      await store.updateItem(current.id, {
+        content,
+        followUpAt: ts,
+        waitingFor: form.waitingFor.trim(),
+        projectId: form.projectId === '' ? null : form.projectId
+      })
+    } else {
+      await store.updateItem(current.id, {
+        content,
+        scheduledAt: ts,
+        isHardTime: form.isHardTime,
+        projectId: form.projectId === '' ? null : form.projectId
+      })
+    }
+    emit('close')
+  } catch (err) {
+    error.value = (err as Error).message || '保存失败，请重试'
+  } finally {
+    saving.value = false
+  }
+}
+</script>

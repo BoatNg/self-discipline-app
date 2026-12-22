@@ -2,14 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { CloudSession, CloudUser } from '@tencent-ai/workbuddy-cloud-sdk'
 import { cloud, toFriendlyMessage } from '@/utils/cloud'
-import {
-  fetchCloudBackupSummary,
-  fetchLatestCloudBackup,
-  uploadBackupToCloud,
-  type CloudBackupMeta
-} from '@/utils/cloudBackup'
 import { useUrgeStore } from './useUrgeStore'
-import { currentShareCode } from '@/utils/shareCode'
+import { useItemStore } from './useItemStore'
 
 export interface CloudUserInfo {
   id: string
@@ -17,6 +11,52 @@ export interface CloudUserInfo {
   phone?: string
   email?: string
   avatarUrl?: string
+}
+
+export type OtpChannel = 'phone' | 'email'
+
+/** 只缓存「上次登录用的账号标识 + 用户 ID」用于设置页展示，不是业务数据 */
+const LOGIN_TARGET_KEY = 'yinian:login-target'
+
+interface CachedLoginTarget {
+  userId: string
+  channel: OtpChannel
+  target: string
+}
+
+function getStorage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}
+
+function readLoginTarget(): CachedLoginTarget | null {
+  try {
+    const raw = getStorage()?.getItem(LOGIN_TARGET_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedLoginTarget> | null
+    if (
+      parsed &&
+      typeof parsed.userId === 'string' &&
+      (parsed.channel === 'phone' || parsed.channel === 'email') &&
+      typeof parsed.target === 'string'
+    ) {
+      return { userId: parsed.userId, channel: parsed.channel, target: parsed.target }
+    }
+  } catch {
+    // 读取失败按无缓存处理
+  }
+  return null
+}
+
+interface PendingOtp {
+  channel: OtpChannel
+  /** 发码时使用的手机号或邮箱，验码时必须与之一致 */
+  target: string
+  verificationId: string
+  isExistingUser: boolean
 }
 
 function mapUser(user: CloudUser | null | undefined): CloudUserInfo | null {
@@ -31,161 +71,225 @@ function mapUser(user: CloudUser | null | undefined): CloudUserInfo | null {
 }
 
 /**
- * 云同步状态：登录态 + 云端备份信息。
- * 不做持久化 —— 会话由 SDK 自己保管，云端信息每次启动重新拉取。
- *
- * 登录方式只有一种：WorkBuddy 账号（OAuth 整页跳转，回调在 main.ts 启动时处理）。
+ * 登录态 + 云端数据加载编排。
+ * 不做持久化 —— 会话由 SDK 自己保管，业务数据全部在云端表里，
+ * 登录后通过 useUrgeStore().loadFromCloud() 拉取。
  */
 export const useCloudStore = defineStore('cloud', () => {
   const user = ref<CloudUserInfo | null>(null)
-  const initializing = ref(true)
+  const initialized = ref(false)
+  const initializing = ref(false)
   const signingIn = ref(false)
-  const uploading = ref(false)
-  const restoring = ref(false)
+  const sending = ref(false)
   const authError = ref<string | null>(null)
+  const pendingOtp = ref<PendingOtp | null>(null)
+  const loginTarget = ref<CachedLoginTarget | null>(readLoginTarget())
 
-  const latestBackup = ref<CloudBackupMeta | null>(null)
-  const backupCount = ref(0)
-  const summaryLoaded = ref(false)
+  let initPromise: Promise<void> | null = null
+  let loadPromise: Promise<void> | null = null
+  let authListenerBound = false
+
+  function writeLoginTarget(userId: string, channel: OtpChannel, target: string) {
+    loginTarget.value = { userId, channel, target }
+    try {
+      getStorage()?.setItem(LOGIN_TARGET_KEY, JSON.stringify(loginTarget.value))
+    } catch {
+      // 隐私模式写入失败不影响登录
+    }
+  }
+
+  function clearLoginTarget() {
+    loginTarget.value = null
+    try {
+      getStorage()?.removeItem(LOGIN_TARGET_KEY)
+    } catch {
+      // 忽略
+    }
+  }
 
   const isSignedIn = computed(() => !!user.value)
   const displayName = computed(() => {
     if (!user.value) return ''
     if (user.value.name) return user.value.name
-    if (user.value.phone) return user.value.phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2')
-    if (user.value.email) return user.value.email
+    const cached =
+      loginTarget.value && loginTarget.value.userId === user.value.id ? loginTarget.value : null
+    const phone =
+      user.value.phone || (cached?.channel === 'phone' ? cached.target : undefined)
+    if (phone) {
+      return phone.replace(/^(\+?86)?(\d{3})\d{4}(\d{4})$/, '$1$2****$3')
+    }
+    const email = user.value.email || (cached?.channel === 'email' ? cached.target : undefined)
+    if (email) return email
     return '已登录用户'
   })
 
-  let initialized = false
-
-  function applySession(session: CloudSession | null) {
+  function applySession(session: CloudSession | null | undefined) {
     user.value = mapUser(session?.user)
-    if (!session) {
-      latestBackup.value = null
-      backupCount.value = 0
-      summaryLoaded.value = false
-    }
   }
 
-  async function refreshCloudSummary() {
-    if (!user.value) {
-      summaryLoaded.value = true
-      return
+  /** 登录后加载当前用户云端业务数据（并发调用会复用同一次加载） */
+  async function ensureDataLoaded(): Promise<void> {
+    if (!user.value) return
+    const urgeStore = useUrgeStore()
+    const itemStore = useItemStore()
+    if (urgeStore.loaded && itemStore.loaded) return
+    if (!loadPromise) {
+      loadPromise = Promise.all([
+        urgeStore.loaded ? Promise.resolve() : urgeStore.loadFromCloud(),
+        itemStore.loaded ? Promise.resolve() : itemStore.loadFromCloud()
+      ])
+        .then(() => undefined)
+        .finally(() => {
+          loadPromise = null
+        })
     }
-    try {
-      const summary = await fetchCloudBackupSummary()
-      latestBackup.value = summary.latest
-      backupCount.value = summary.count
-    } catch (err) {
-      console.warn('[云端] 读取云端备份信息失败:', (err as Error).message)
-    } finally {
-      summaryLoaded.value = true
-    }
+    await loadPromise
   }
 
-  async function init() {
-    if (initialized) return
-    initialized = true
-
-    const { data: session } = await cloud.auth.getSession()
-    applySession(session)
-
-    cloud.auth.onAuthStateChange((_event, nextSession) => {
-      applySession(nextSession)
-      if (nextSession) void refreshCloudSummary()
-    })
-
-    initializing.value = false
-    if (session) void refreshCloudSummary()
-    else summaryLoaded.value = true
+  function resetAllStores() {
+    useUrgeStore().reset()
+    useItemStore().reset()
   }
 
-  /**
-   * WorkBuddy 账号登录：整页跳转到 WorkBuddy 授权页，
-   * 授权完成后带 code 回到首页，由 main.ts 的 handleAuthRedirect 换取会话。
-   */
-  async function signInWithWorkBuddy() {
-    authError.value = null
-    signingIn.value = true
-    try {
-      // 回到首页，并保留 sharecode：托管方没有它就会拦成「链接不完整」
-      const back = new URL(location.href)
-      back.pathname = '/'
-      back.hash = ''
-      for (const key of ['code', 'state', 'provider']) back.searchParams.delete(key)
-      if (!back.searchParams.has('sharecode')) {
-        const code = currentShareCode()
-        if (code) back.searchParams.set('sharecode', code)
+  function bindAuthListener() {
+    if (authListenerBound) return
+    authListenerBound = true
+    cloud.auth.onAuthStateChange((event, nextSession) => {
+      const prevId = user.value?.id ?? null
+      const nextId = nextSession?.user?.id ?? null
+
+      if (!nextSession || !nextId) {
+        applySession(null)
+        pendingOtp.value = null
+        loadPromise = null
+        resetAllStores()
+        return
       }
 
-      const { data, error } = await cloud.auth.signInWithOAuth({
-        provider: 'workbuddy',
-        redirectTo: back.toString()
-      })
-      if (error) throw new Error(toFriendlyMessage(error, '发起登录失败，请稍后重试'))
-      location.assign(data.url)
-    } catch (err) {
-      authError.value = (err as Error).message
-      signingIn.value = false
-      throw err
-    }
+      if (prevId !== nextId) {
+        applySession(nextSession)
+        loadPromise = null
+        resetAllStores()
+      } else {
+        applySession(nextSession)
+      }
+
+      if (event === 'SIGNED_IN') {
+        void ensureDataLoaded().catch((err) => {
+          useUrgeStore().loadingError = (err as Error).message || '加载云端数据失败'
+        })
+      }
+    })
   }
 
-  async function signOut() {
-    await cloud.auth.signOut()
-    applySession(null)
+  async function init(): Promise<void> {
+    if (initPromise) return initPromise
+    initPromise = (async () => {
+      initializing.value = true
+      try {
+        bindAuthListener()
+        const { data: session } = await cloud.auth.getSession()
+        applySession(session ?? null)
+        if (session) {
+          try {
+            await ensureDataLoaded()
+          } catch (err) {
+            console.warn('[云端] 加载用户数据失败:', (err as Error).message)
+          }
+        }
+      } finally {
+        initializing.value = false
+        initialized.value = true
+      }
+    })()
+    return initPromise
   }
 
-  function buildPayload() {
-    const store = useUrgeStore()
-    return {
-      tasks: store.tasks,
-      urgeLogs: store.urgeLogs,
-      checkInRecords: store.checkInRecords,
-      dumpOptions: store.dumpOptions,
-      nians: store.nians
-    }
-  }
-
-  /** 把当前本地数据上传为一条云端快照 */
-  async function uploadCurrentData() {
-    if (!user.value) throw new Error('请先登录后再上传')
-    uploading.value = true
+  /** 发送验证码（手机号短信 / 邮箱验证码） */
+  async function sendOtpCode(channel: OtpChannel, target: string): Promise<void> {
+    authError.value = null
+    sending.value = true
     try {
-      const meta = await uploadBackupToCloud(buildPayload(), user.value.name ?? null)
-      latestBackup.value = meta
-      backupCount.value += 1
-      summaryLoaded.value = true
-      return meta
+      const credentials = channel === 'phone' ? { phone: target } : { email: target }
+      const { data, error } = await cloud.auth.sendOtp(credentials)
+      if (error) throw new Error(toFriendlyMessage(error, '发送验证码失败，请稍后重试'))
+      pendingOtp.value = {
+        channel,
+        target,
+        verificationId: data.verificationId,
+        isExistingUser: data.isExistingUser
+      }
+    } catch (err) {
+      authError.value = (err as Error).message || '发送验证码失败，请稍后重试'
+      throw err
     } finally {
-      uploading.value = false
+      sending.value = false
     }
   }
 
-  /** 读取云端最新快照（不落库，由调用方确认后再覆盖本地） */
-  async function loadLatestFromCloud() {
-    if (!user.value) throw new Error('请先登录后再恢复')
-    return fetchLatestCloudBackup()
+  /** 提交验证码完成登录 / 注册，并加载云端数据 */
+  async function verifyOtpCode(
+    channel: OtpChannel,
+    target: string,
+    token: string
+  ): Promise<void> {
+    authError.value = null
+    const pending = pendingOtp.value
+    if (!pending || pending.channel !== channel || pending.target !== target) {
+      const message = '请先获取当前账号的验证码'
+      authError.value = message
+      throw new Error(message)
+    }
+    const code = token.trim()
+    if (!code) {
+      const message = '请输入验证码'
+      authError.value = message
+      throw new Error(message)
+    }
+
+    signingIn.value = true
+    try {
+      const base = {
+        verificationId: pending.verificationId,
+        isExistingUser: pending.isExistingUser,
+        token: code
+      }
+      const params =
+        channel === 'phone' ? { ...base, phone: pending.target } : { ...base, email: pending.target }
+      const { data, error } = await cloud.auth.verifyOtp(params)
+      if (error) throw new Error(toFriendlyMessage(error, '验证码验证失败，请重试'))
+
+      const verifiedUserId = data?.user?.id
+      if (verifiedUserId) writeLoginTarget(verifiedUserId, pending.channel, pending.target)
+
+      pendingOtp.value = null
+      const prevId = user.value?.id ?? null
+      const nextId = data.user?.id ?? null
+      if (prevId !== nextId) {
+        applySession(data)
+        resetAllStores()
+        loadPromise = null
+      } else {
+        applySession(data)
+      }
+      await ensureDataLoaded()
+    } catch (err) {
+      authError.value = (err as Error).message || '登录失败，请重试'
+      throw err
+    } finally {
+      signingIn.value = false
+    }
   }
 
-  /** 用云端快照覆盖本地数据 */
-  function applyCloudBackup(data: {
-    tasks: ReturnType<typeof buildPayload>['tasks']
-    urgeLogs: ReturnType<typeof buildPayload>['urgeLogs']
-    checkInRecords: ReturnType<typeof buildPayload>['checkInRecords']
-    dumpOptions?: ReturnType<typeof buildPayload>['dumpOptions']
-    nians?: ReturnType<typeof buildPayload>['nians']
-  }) {
-    const store = useUrgeStore()
-    store.tasks = data.tasks
-    store.urgeLogs = data.urgeLogs
-    store.checkInRecords = data.checkInRecords
-    if (data.dumpOptions && data.dumpOptions.length > 0) {
-      store.dumpOptions = data.dumpOptions
-    }
-    if (data.nians) {
-      store.nians = data.nians
+  async function signOut(): Promise<void> {
+    try {
+      await cloud.auth.signOut()
+    } finally {
+      pendingOtp.value = null
+      loadPromise = null
+      clearLoginTarget()
+      applySession(null)
+      resetAllStores()
     }
   }
 
@@ -193,20 +297,16 @@ export const useCloudStore = defineStore('cloud', () => {
     user,
     isSignedIn,
     displayName,
+    initialized,
     initializing,
     signingIn,
-    uploading,
-    restoring,
+    sending,
     authError,
-    latestBackup,
-    backupCount,
-    summaryLoaded,
+    pendingOtp,
     init,
-    refreshCloudSummary,
-    signInWithWorkBuddy,
-    signOut,
-    uploadCurrentData,
-    loadLatestFromCloud,
-    applyCloudBackup
+    ensureDataLoaded,
+    sendOtpCode,
+    verifyOtpCode,
+    signOut
   }
 })

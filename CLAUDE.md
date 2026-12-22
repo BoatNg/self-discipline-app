@@ -2,10 +2,22 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## 开发完成定义（强制规则，必须遵守）
+
+**写完代码不算完成。** 任何代码改动都必须同时补齐测试并实际运行通过后才能交付：
+
+1. 为新增/修改的逻辑补单元测试（`src/__tests__/*.test.ts`）；修 bug 时补能复现问题的用例。
+2. 冒烟测试分两层，都必须做，不能互相替代：
+   - 自动化冒烟 `src/__tests__/app.smoke.test.ts` + `src/__tests__/items.smoke.test.ts`（`npm run test:smoke`）覆盖主流程（未登录 → 登录 → 首页 → 建任务 → 干预 → 结果 → 设置 → 退出）与事项管理（捕获浮层 → 收件箱向导 → 日程分组 → 项目创建/追问 → 委派改期 → 以后再说）；
+   - 真实浏览器冒烟：启动 `npm run dev` 后必须用真实浏览器操作页面（重定向、渲染、表单校验、无 console error），不能只跑 jsdom 就宣称冒烟通过。
+3. 交付前必须运行并全部通过：`npm run type-check`、`npm run test:single`、`npm run test:smoke`、`npm run build`。
+4. 不允许以「先写完代码、测试以后补」为由跳过；测试未运行或未通过时必须如实说明，不能声称完成。
+5. 测试用 `src/__tests__/fakeCloud.ts` 的内存云服务替身；需要 DOM 的测试文件首行加 `// @vitest-environment jsdom`。
+
 ## Commands
 
 ```bash
-npm run dev          # Start dev server (https://0.0.0.0:13348, self-signed SSL)
+npm run dev          # Start dev server (http://0.0.0.0:13348, strictPort)
 npm run build        # Type-check (vue-tsc) then build (vite)
 npm run type-check   # Type-check only (vue-tsc --noEmit)
 npm run lint         # ESLint with auto-fix
@@ -13,31 +25,38 @@ npm run format       # Prettier (src/ only)
 npm run test         # Vitest (run once)
 npm run test:watch   # Vitest in watch mode
 npm run test:single  # Vitest run (same as test, alias)
+npm run test:smoke   # 冒烟测试（app.smoke.test.ts + items.smoke.test.ts）
 ```
 
-No separate vitest config file — vitest reads from `vite.config.ts`.
+No separate vitest config file — vitest reads from `vite.config.ts`; default environment is node, DOM tests opt in with `// @vitest-environment jsdom`.
 
 ## Architecture
 
 Vue 3 + TypeScript PWA for impulse/urge management ("一念"). Mobile-first, Chinese UI.
 
-**Stack:** Vue 3 (Composition API + `<script setup>`), Pinia (persisted to localStorage), Vue Router, Tailwind CSS, Vite, Supabase (auth + cloud backup).
+**Stack:** Vue 3 (`<script setup>` Composition API), Pinia (no persistence), Vue Router (hash history), Tailwind CSS, Vite, WorkBuddy Cloud Service (OTP auth + cloud database).
+
+**Data model:** all business data lives in WorkBuddy Cloud Service tables — habit domain `tasks`, `urge_logs`, `check_in_records`, `user_preferences`; item domain (v2.0.0) `projects`, `items` (all RLS owner-only). Every mutation is an async cloud write ("操作即落库") through `src/services/cloudData.ts`; nothing is stored locally. Login is required (phone / email OTP verification code, no password). Dump shortcut options are a fixed built-in list (`DUMP_OPTIONS`), not user-editable; there is no `dump_options` table (legacy `app_backups` and `dump_options` tables were dropped).
 
 **Key layers:**
 
-- `src/stores/useUrgeStore.ts` — Central store. Holds tasks, urgeLogs, checkInRecords. Persisted under key `self-discipline-app-store`. All business logic for interventions, check-ins, streaks, calendar views lives here.
-- `src/stores/useAuthStore.ts` — Auth state (Supabase). Persisted under key `self-discipline-app-auth`.
-- `src/composables/useCloudSync.ts` — Upload/download backup to Supabase `user_backups` table.
-- `src/composables/useAuth.ts` — Supabase auth wrapper (signUp, signIn, signOut).
-- `src/utils/` — Pure logic: streak calculation, week/month calendar generation, time state helpers.
+- `src/services/cloudData.ts` — cloud DB access layer: row↔model mapping, per-entity CRUD for habit tables and `fetchItemCloudData` for projects/items, clear-all across 6 tables.
+- `src/stores/useUrgeStore.ts` — in-memory mirror of habit-domain cloud data + all habit business logic (tasks, interventions, check-ins, streaks, calendar). All mutations async, write cloud first then memory; `loadFromCloud()`, `reset()`, `clearAllData()`.
+- `src/stores/useItemStore.ts` — v2.0.0 item domain: projects/items, invariants (`#next` 唯一、停滞 `stalledSince`、actionable 必带时间、waiting 必填跟进人/时间), inbox/someday/follow-up flows; all mutations cloud-first.
+- `src/stores/useCloudStore.ts` — auth session + OTP login (`sendOtpCode` / `verifyOtpCode`) + `ensureDataLoaded()` orchestration (loads both urge & item stores, resets both on auth change).
+- Item UI: `/items` (日程/项目同页切换), `/items/inbox` 向导, `/items/someday`, `/items/project/create`, `/items/project/:id`; custom `src/components/ui/DateTimePicker.vue` (timestamp v-model, no native `datetime-local`), global `CaptureSheet.vue` (Enter saves, no button), shared `.field-input` / `.field-label` in `src/assets/main.css`.
+- `src/views/LoginView.vue` — phone/email OTP login page; router `beforeEach` forces login and loads cloud data.
+- `src/utils/notify.ts` — `notifyError(err, fallback)` broadcasts `app-error`; `App.vue` renders the global toast.
+- `src/utils/` — pure logic: streak calculation, week/month calendar generation, heatmap, task status.
+- `src/__tests__/` — unit + smoke tests with in-memory fake cloud (`fakeCloud.ts`).
 
 **Two task types:**
 - `DONT_WANT` ("克") — urge resistance tasks. User triggers intervention flow when impulse hits.
 - `DO_WANT` ("修") — daily check-in tasks with start/end dates.
 
-**Intervention flow:** Home → `/intervention` (select TIMER/BREATHE/DUMP) → component runs → `/result` (record outcome). Route guard requires `isInIntervention` state.
+**Intervention flow:** Home → `/intervention` (select TIMER / BREATHE / DUMP / EMOTION) → component runs → `/result` (record outcome). Route guard requires signed-in + `isInIntervention` for `/result`.
 
-**Environment variables** (`.env`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+**No .env needed:** cloud `publicConfig` is hard-coded in `src/config/cloud.ts` (safe to ship). Cloud requires the published domain (exact Origin match) — verify on `https://yinian-impulse-pwa.app.workbuddy.host`; republishing must reuse `appId` `wbapp_VRBtkfoUO8CxI2wPfOrkdI`.
 
 ## Conventions
 

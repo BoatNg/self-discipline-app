@@ -102,29 +102,41 @@ export interface AppState {
   currentInterventionStartTime: number | null
 }
 
-// 本地备份文件格式
-export interface BackupFile {
-  version: number
-  exportedAt: number
-  tasks: Task[]
-  urgeLogs: UrgeLog[]
-  checkInRecords: CheckInRecord[]
-  dumpOptions?: DumpOption[]
-  nians?: Nian[]
-}
-
 export interface DumpOption {
   id: string
   text: string
 }
 
-export type NianMood = 'calm' | 'happy' | 'gentle' | 'neutral' | 'anxious' | 'sad' | 'angry'
+// ============ 事项管理域（v2.0.0）：与 Task / 习惯统计完全隔离 ============
 
-export interface Nian {
+export type ItemStatus =
+  | 'inbox' // 收件箱，未处理
+  | 'actionable' // 任务区，已决定什么时候做
+  | 'waiting' // 委派出去，等跟进
+  | 'someday' // 将来某时
+  | 'done'
+  | 'dropped'
+
+export interface Project {
   id: string
-  timestamp: number
-  updatedAt: number
+  title: string
+  outcome: string // 完成的样子，创建时必填，不允许空
+  nextActionId: string | null // 当前 #next，指向 Item；null = 停滞
+  stalledSince: number | null // 变成停滞的时间，用于排序和提醒
+  createdAt: number
+  completedAt: number | null
+  archived: boolean
+}
+
+export interface Item {
+  id: string
   content: string
-  mood: NianMood
-  tags: string[]
+  status: ItemStatus
+  projectId: string | null // 属于哪个项目；null = 单步任务
+  scheduledAt: number | null // 计划时间；status 为 actionable 时必填
+  isHardTime: boolean // 硬性时间（会议/预约/截止日），排序置顶
+  waitingFor: string | null // 委派给谁
+  followUpAt: number | null // 跟进时间；status 为 waiting 时必填
+  createdAt: number
+  completedAt: number | null
 }

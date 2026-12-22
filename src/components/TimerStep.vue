@@ -1,46 +1,19 @@
 <template>
-  <div class="flex flex-col items-center  min-h-[calc(100vh-160px)]">
-    <div class="mb-8 text-center">
-      <p class="eyebrow">等待</p>
-      <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">我们一起等 3 分钟</h2>
-      <p class="mt-1 text-[13px] text-calm-500">什么都不用做，看着时间过去就好</p>
+  <div class="flex flex-1 flex-col">
+    <!-- 水位随剩余时间退下去 -->
+    <WaterLevel :level="waterLevel" :duration="1000" />
+
+    <div class="relative flex flex-1 flex-col items-center justify-center text-center">
+      <p class="text-[72px] font-semibold leading-none tabular-nums" role="timer">
+        {{ formattedTime }}
+      </p>
+      <p class="mt-5 text-[17px] text-primary-100">冲动会像海浪一样过去</p>
     </div>
 
-    <!-- 倒计时圆圈 -->
-    <div class="relative mb-8 h-60 w-60">
-      <svg class="absolute inset-0 h-60 w-60 -rotate-90" viewBox="0 0 240 240" aria-hidden="true">
-        <circle cx="120" cy="120" r="112" fill="none" stroke="#e3f2ec" stroke-width="10" />
-        <circle
-          cx="120"
-          cy="120"
-          r="112"
-          fill="none"
-          stroke="#2f8f73"
-          stroke-width="10"
-          :stroke-dasharray="circumference"
-          :stroke-dashoffset="progressOffset"
-          stroke-linecap="butt"
-        />
-      </svg>
-      <div class="absolute inset-0 flex flex-col items-center justify-center">
-        <div class="text-[44px] font-semibold tracking-tight text-calm-900 tabular-nums">
-          {{ formattedTime }}
-        </div>
-        <div class="mt-1 text-[12px] text-calm-500">剩余时间</div>
-      </div>
+    <div class="relative">
+      <button v-if="isCompleted" type="button" class="btn-invert" @click="goToResult">完成</button>
+      <button v-else type="button" class="btn-invert-text w-full" @click="skipTimer">跳过</button>
     </div>
-
-    <!-- 提示文字 -->
-    <div class="mt-8 mb-4 max-w-sm text-center">
-      <p class="text-[14px] text-calm-600">冲动会像海浪一样过去</p>
-      <p class="mt-1 text-[12px] leading-relaxed text-calm-400">不需要对抗它，只需要观察它的存在</p>
-    </div>
-
-    <!-- 跳过按钮（倒计时结束前显示） -->
-    <button v-if="!isCompleted" @click="skipTimer" class="intervention-skip-btn">跳过等待</button>
-
-    <!-- 完成按钮（倒计时结束后显示） -->
-    <button v-if="isCompleted" @click="goToResult" class="btn-primary w-full max-w-md">完成</button>
   </div>
 </template>
 
@@ -48,6 +21,8 @@
 import { ref, computed, onMounted, onUnmounted, inject } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import { notifyError } from '@/utils/notify'
+import WaterLevel from '@/components/WaterLevel.vue'
 
 const router = useRouter()
 const store = useUrgeStore()
@@ -71,12 +46,8 @@ const formattedTime = computed(() => {
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
 })
 
-const circumference = computed(() => 2 * Math.PI * 112)
-const progressOffset = computed(() => {
-  // 满环开始，随剩余时间收缩：一眼能看出倒计时在走
-  const elapsedRatio = Math.min(elapsedTime.value / totalTime, 1)
-  return circumference.value * elapsedRatio
-})
+// 从大半屏退到底部只剩一点
+const waterLevel = computed(() => 0.06 + 0.72 * (timeLeft.value / totalTime))
 
 const updateElapsedTime = () => {
   elapsedTime.value = Math.floor((Date.now() - startTime.value) / 1000)
@@ -96,9 +67,11 @@ const startTimer = () => {
         navigator.vibrate(200)
       }
 
-      // 标记干预完成
-      store.markInterventionCompleted()
+      // 标记干预完成（写入云端失败时提示，但不阻塞计时结束）
       isCompleted.value = true
+      void store.markInterventionCompleted().catch((err) => {
+        notifyError(err, '保存干预状态失败，请稍后重试')
+      })
     }
   }, 100)
 }
@@ -127,13 +100,17 @@ const goToResult = () => {
 }
 
 // 跳过等待
-const skipTimer = () => {
+const skipTimer = async () => {
   if (timer.value) {
     clearInterval(timer.value)
   }
 
   // 标记干预完成
-  store.markInterventionCompleted()
+  try {
+    await store.markInterventionCompleted()
+  } catch (err) {
+    notifyError(err, '保存干预状态失败，请稍后重试')
+  }
   // 直接跳转到结果页
   goToResult()
 }

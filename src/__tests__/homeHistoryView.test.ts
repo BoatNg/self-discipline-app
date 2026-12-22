@@ -1,0 +1,127 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+vi.mock('@/utils/cloud', () => ({ cloud: {}, toFriendlyMessage: () => '' }))
+
+import HomeView from '@/views/HomeView.vue'
+import HistoryOverviewView from '@/views/HistoryOverviewView.vue'
+import { useItemStore } from '@/stores/useItemStore'
+import { useUrgeStore } from '@/stores/useUrgeStore'
+import type { Task } from '@/types'
+
+const DAY = 24 * 60 * 60 * 1000
+let pinia: Pinia
+
+const Stub = { template: '<div />' }
+const mountView = (component: any) => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:all(.*)*', component: Stub }]
+  })
+  return mount(component, { global: { plugins: [pinia, router] } })
+}
+
+const midnight = (offset: number) => {
+  const d = new Date()
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime()
+}
+
+const task = (patch: Partial<Task>): Task => ({
+  id: '1',
+  name: '读书',
+  type: 'DO_WANT',
+  isEnabled: true,
+  startDate: midnight(-3),
+  endDate: midnight(10),
+  periodType: 'DAILY',
+  ...patch
+})
+
+beforeEach(() => {
+  pinia = createPinia()
+  setActivePinia(pinia)
+})
+
+describe('首页', () => {
+  it('没有任务时只提示一句', () => {
+    const text = mountView(HomeView).text()
+    expect(text).toContain('还没有任务')
+    expect(text).toContain('今天还没有冲动')
+  })
+
+  it('按类型给出打卡 / 干预按钮，未开始的任务没有操作', () => {
+    useUrgeStore().tasks = [
+      task({}),
+      task({ id: '2', name: '不刷手机', type: 'DONT_WANT' }),
+      task({ id: '3', name: '跑步', startDate: midnight(2) })
+    ]
+    const wrapper = mountView(HomeView)
+    expect(wrapper.find('[aria-label="打卡：读书"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label="干预：不刷手机"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-label$="：跑步"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('未开始')
+  })
+
+  it('今天已打卡时圆圈变为完成状态', () => {
+    const store = useUrgeStore()
+    const d = new Date()
+    store.tasks = [task({})]
+    store.checkInRecords = [
+      {
+        id: 'c',
+        taskId: '1',
+        timestamp: Date.now(),
+        isCompleted: true,
+        dateKey: `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+      }
+    ]
+    expect(mountView(HomeView).find('[aria-label="已打卡：读书"]').classes()).toContain('is-done')
+  })
+})
+
+describe('记录页月历', () => {
+  it('默认选中今天，任务和事项列在一起', () => {
+    useUrgeStore().tasks = [task({})]
+    useItemStore().items = [
+      {
+        id: 'i',
+        content: '交报告',
+        status: 'actionable',
+        projectId: null,
+        scheduledAt: midnight(0) + DAY / 2,
+        isHardTime: false,
+        waitingFor: null,
+        followUpAt: null,
+        createdAt: 1,
+        completedAt: null
+      }
+    ]
+    const wrapper = mountView(HistoryOverviewView)
+    expect(wrapper.find('[aria-pressed="true"]').attributes('aria-current')).toBe('date')
+    expect(wrapper.findAll('li').map((li) => li.find('p').text())).toEqual(['读书', '交报告'])
+  })
+
+  it('翻月后选中该月 1 号，点「今天」回到当天', async () => {
+    const wrapper = mountView(HistoryOverviewView)
+    await wrapper.find('[aria-label="上个月"]').trigger('click')
+    expect(wrapper.find('[aria-pressed="true"]').text()).toBe('1')
+    expect(wrapper.text()).toContain('这天没有安排')
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === '今天')!
+      .trigger('click')
+    expect(wrapper.find('[aria-pressed="true"]').attributes('aria-current')).toBe('date')
+  })
+
+  it('点击某天切换下方列表', async () => {
+    const wrapper = mountView(HistoryOverviewView)
+    const other = wrapper.findAll('.day').find((d) => d.attributes('aria-pressed') === 'false')!
+    await other.trigger('click')
+    expect(other.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('h2').text()).toContain(`${other.text()}日`)
+  })
+})

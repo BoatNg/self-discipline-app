@@ -13,6 +13,7 @@
     "test": "vitest",
     "test:watch": "vitest --watch",
     "test:single": "vitest run",
+    "test:smoke": "vitest run src/__tests__/app.smoke.test.ts src/__tests__/items.smoke.test.ts",
     "test:coverage": "vitest run --coverage",
     "deploy:start": "python3 -m http.server \"$PORT\" --directory release --bind 0.0.0.0",
     "release:prepare": "npm run build && node scripts/prepare-release.mjs"

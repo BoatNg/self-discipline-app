@@ -1,183 +1,43 @@
 <template>
-  <div class="animate-page-enter flex min-h-[calc(100dvh-150px)] flex-col items-center py-2">
-    <div class="my-auto flex w-full max-w-md flex-col gap-5">
-      <!-- 任务卡片 -->
-      <div class="card relative overflow-hidden p-5">
+  <div>
+    <WaveHero :peaks="[]" :wave-height="64">
+      <div class="flex flex-col items-center pb-6 text-center">
+        <h2 class="max-w-full break-words text-[26px] font-semibold leading-snug">
+          {{ task?.name }}
+        </h2>
+        <p class="mt-1 text-[16px] text-primary-200">{{ summary }}</p>
+
+        <!-- 圆环是总进度，中间就是打卡按钮 -->
         <div
-          class="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full"
-          :class="taskPhase === 'ACTIVE' ? 'bg-primary-50' : 'bg-calm-50'"
-          aria-hidden="true"
-        ></div>
-
-        <div class="relative z-10 flex items-start justify-between gap-4">
-          <div class="min-w-0">
-            <p class="text-[11px] text-calm-400">打卡任务</p>
-            <h2 class="mt-1 truncate text-[19px] font-semibold tracking-tight text-calm-900">
-              {{ task?.name }}
-            </h2>
-            <p class="mt-1 text-[12px] text-calm-500">{{ formatDateRange }}</p>
-          </div>
-          <span
-            class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
-            :class="statusClass"
+          v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'"
+          class="relative mt-8 flex h-[180px] w-[180px] items-center justify-center"
+        >
+          <svg
+            viewBox="0 0 180 180"
+            class="absolute inset-0 -rotate-90"
+            fill="none"
+            stroke-width="6"
+            aria-hidden="true"
           >
-            {{ statusText }}
-          </span>
-        </div>
-
-        <div class="relative z-10 mt-5">
-          <div
-            v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'"
-            class="flex items-center gap-4"
-          >
-            <div class="relative h-[76px] w-[76px] shrink-0">
-              <svg viewBox="0 0 76 76" class="h-full w-full -rotate-90" aria-hidden="true">
-                <circle
-                  cx="38"
-                  cy="38"
-                  r="31"
-                  fill="none"
-                  class="stroke-calm-100"
-                  stroke-width="7"
-                />
-                <circle
-                  cx="38"
-                  cy="38"
-                  r="31"
-                  fill="none"
-                  class="stroke-primary-500 transition-all duration-700 ease-out"
-                  stroke-width="7"
-                  stroke-linecap="round"
-                  :stroke-dasharray="ringCircumference"
-                  :stroke-dashoffset="ringOffset"
-                />
-              </svg>
-              <div class="absolute inset-0 flex items-center justify-center">
-                <span class="text-[19px] font-semibold leading-none tabular-nums text-calm-900">
-                  {{ completionPercentage
-                  }}<span class="ml-0.5 text-[11px] font-normal text-calm-400">%</span>
-                </span>
-              </div>
-            </div>
-
-            <div class="min-w-0 flex-1">
-              <div class="flex items-baseline justify-between gap-2">
-                <span class="text-[12px] text-calm-500">已完成</span>
-                <span class="text-[14px] font-semibold text-calm-800">
-                  {{ completedDays }} / {{ targetDays }} 天
-                </span>
-              </div>
-              <div class="mt-2 flex items-center justify-between text-[12px]">
-                <span class="text-calm-500">今日打卡</span>
-                <span
-                  class="inline-flex items-center gap-1.5 font-medium"
-                  :class="todayCheckInStatusClass"
-                >
-                  <span
-                    class="h-1.5 w-1.5 rounded-full"
-                    :class="hasCheckedInToday ? 'bg-primary-500' : 'bg-calm-300'"
-                  ></span>
-                  {{ todayCheckInStatusText }}
-                </span>
-              </div>
-              <p class="mt-2 text-[11px] leading-relaxed text-calm-400">
-                {{ hasCheckedInToday ? '今天已经完成，明天继续保持' : '点下方按钮，记下今天的努力' }}
-              </p>
-            </div>
-          </div>
-
-          <div
-            v-if="taskPhase === 'ENDED'"
-            class="relative overflow-hidden rounded-xl px-4 py-5 text-center"
-            :class="
-              isMilestoneResult
-                ? 'milestone-result border border-primary-100 bg-primary-50/70'
-                : isComfortResult
-                  ? 'comfort-result border border-calm-200 bg-calm-50/70'
-                  : 'bg-calm-50'
-            "
-          >
-            <MilestoneGlow v-if="isMilestoneResult" align="center" />
-            <MilestoneGlow
-              v-else-if="isComfortResult"
-              tone="comfort"
-              align="center"
-              :intensity="0.85"
+            <circle cx="90" cy="90" r="84" class="stroke-primary-700" />
+            <circle
+              cx="90"
+              cy="90"
+              r="84"
+              class="stroke-primary-300 transition-all duration-700 ease-out"
+              stroke-linecap="round"
+              :stroke-dasharray="ringCircumference"
+              :stroke-dashoffset="ringOffset"
             />
-            <div class="relative z-10">
-              <MilestoneBadge v-if="isMilestoneResult" size="xl" class="mx-auto" />
-              <ComfortBadge v-else-if="isComfortResult" size="xl" class="mx-auto" />
-              <p
-                v-if="isMilestoneResult"
-                class="mt-3 text-[11px] font-medium tracking-[0.18em] text-primary-600"
-              >
-                里程碑达成
-              </p>
-              <p
-                v-else-if="isComfortResult"
-                class="mt-3 text-[11px] font-medium tracking-[0.14em] text-calm-500"
-              >
-                {{ comfortKicker }}
-              </p>
-              <div
-                v-if="isMilestoneResult"
-                class="mt-1 text-[22px] font-semibold leading-tight tracking-tight text-primary-800"
-              >
-                {{ finalStatusText }}
-              </div>
-              <div
-                v-else-if="isComfortResult"
-                class="mt-1 text-[20px] font-semibold leading-tight tracking-tight text-calm-700"
-              >
-                {{ finalStatusText }}
-              </div>
-              <div v-else class="text-[15px] font-semibold" :class="finalStatusClass">
-                {{ finalStatusText }}
-              </div>
-              <div
-                v-if="task?.type === 'DO_WANT'"
-                class="mt-2 text-[12px]"
-                :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
-              >
-                任务已结束 · 完成 {{ completedDays }}/{{ targetDays }} 天 ({{ completionPercentage }}%)
-              </div>
-              <div
-                v-else
-                class="mt-2 text-[12px]"
-                :class="isMilestoneResult ? 'text-primary-700/80' : 'text-calm-500'"
-              >
-                任务已结束 · 冲动 {{ taskStats?.associationCount || 0 }} 次，抗住
-                {{ taskStats?.resistedCount || 0 }} 次
-              </div>
-              <p v-if="isComfortResult" class="mt-2 text-[12px] leading-relaxed text-calm-500">
-                {{ comfortLine }}
-              </p>
-            </div>
-          </div>
-
-          <div
-            v-else-if="taskPhase === 'UPCOMING'"
-            class="rounded-xl bg-calm-50 px-4 py-4 text-center text-[13px] text-calm-500"
-          >
-            任务尚未开始
-          </div>
-        </div>
-      </div>
-
-      <!-- 打卡按钮 -->
-      <div v-if="taskPhase === 'ACTIVE' && task?.type === 'DO_WANT'">
-        <div class="relative">
+          </svg>
           <button
-            @click="handleCheckIn"
+            type="button"
+            class="check-in"
+            :class="{ 'is-done': hasCheckedInToday, 'checkin-button-pop': showCheckInBurst }"
             :disabled="hasCheckedInToday || isCheckingIn"
-            class="btn-primary min-h-[52px] w-full text-[16px] transition-all duration-300"
-            :class="checkInButtonClass"
+            @click="handleCheckIn"
           >
-            <span
-              v-if="isCheckingIn"
-              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
-            ></span>
-            {{ isCheckingIn ? '打卡中...' : checkInButtonText }}
+            {{ hasCheckedInToday ? '已打卡' : isCheckingIn ? '打卡中' : '打卡' }}
           </button>
 
           <div
@@ -197,46 +57,31 @@
             ></i>
           </div>
         </div>
-        <p
-          class="mt-2 text-center text-[12px] transition-colors duration-300"
-          :class="hasCheckedInToday ? 'text-primary-700' : 'text-calm-500'"
-        >
-          {{ checkInButtonSubtext }}
+
+        <div v-else-if="taskPhase === 'ENDED'" class="mt-8">
+          <MilestoneBadge v-if="isMilestoneResult" size="xl" />
+          <ComfortBadge v-else size="xl" />
+        </div>
+
+        <p v-if="task && taskPhase !== 'UPCOMING'" class="mt-5 text-[16px] tabular-nums">
+          {{ progressText }}
         </p>
       </div>
+    </WaveHero>
 
-      <!-- 最近打卡记录 -->
-      <div v-if="checkInHistory.length > 0">
-        <div class="rounded-2xl border border-calm-200 bg-white p-4">
-          <div class="mb-2 flex items-center justify-between">
-            <h3 class="text-[14px] font-medium text-calm-800">最近打卡</h3>
-            <span class="text-[11px] text-calm-400">共 {{ checkInHistory.length }} 次</span>
-          </div>
-          <div class="space-y-1">
-            <div
-              v-for="record in recentCheckIns"
-              :key="record.id"
-              class="flex items-center justify-between border-b border-calm-100 py-2 last:border-0"
-            >
-              <div class="flex items-center">
-                <div
-                  class="mr-2 flex h-6 w-6 items-center justify-center rounded-full"
-                  :class="
-                    record.isCompleted
-                      ? 'bg-primary-100 text-primary-900'
-                      : 'bg-calm-100 text-calm-800'
-                  "
-                >
-                  {{ record.isCompleted ? '✓' : '✗' }}
-                </div>
-                <span class="text-sm text-calm-700">{{ formatRecordDate(record.timestamp) }}</span>
-              </div>
-              <span class="text-xs text-calm-500">{{ record.isCompleted ? '成功' : '失败' }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <section v-if="recentCheckIns.length > 0" class="pt-3">
+      <h3 class="text-[14px] font-medium text-calm-500">最近打卡</h3>
+      <ul class="divide-y divide-calm-200">
+        <li
+          v-for="record in recentCheckIns"
+          :key="record.id"
+          class="flex min-h-[48px] items-center justify-between text-[16px] tabular-nums text-calm-900"
+        >
+          {{ formatRecordDate(record.timestamp) }}
+          <span v-if="!record.isCompleted" class="text-[14px] text-clay-600">未完成</span>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -244,16 +89,11 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import { notifyError } from '@/utils/notify'
 import type { Task } from '@/types'
-import {
-  getComfortKicker,
-  getComfortLine,
-  getTaskOutcomeLabel,
-  isComfortOutcome,
-  isMilestoneOutcome
-} from '@/utils/taskStatus'
+import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
 import MilestoneBadge from '@/components/MilestoneBadge.vue'
-import MilestoneGlow from '@/components/MilestoneGlow.vue'
+import WaveHero from '@/components/WaveHero.vue'
 import ComfortBadge from '@/components/ComfortBadge.vue'
 
 const route = useRoute()
@@ -270,7 +110,7 @@ const burstParticles = Array.from({ length: 20 }, (_, i) => {
   const count = 20
   const angle = (360 / count) * i + ((i % 3) - 1) * 7
   const distance = 72 + (i % 5) * 15
-  const colors = ['#2f8f73', '#56af93', '#8acbb4', '#d3a184', '#e6c6b0', '#b9e1d0']
+  const colors = ['#ffffff', '#56af93', '#8acbb4', '#d3a184', '#e6c6b0', '#b9e1d0']
   return {
     id: i,
     kind: i % 4 === 0 ? 'is-bar' : '',
@@ -313,40 +153,6 @@ const taskStats = computed(() => {
 
 const isMilestoneResult = computed(() => isMilestoneOutcome(taskOutcome.value))
 
-const isComfortResult = computed(() => isComfortOutcome(taskOutcome.value))
-
-const comfortKicker = computed(() => getComfortKicker(taskOutcome.value))
-
-const comfortLine = computed(() => getComfortLine(taskOutcome.value))
-
-const statusText = computed(() => {
-  switch (taskPhase.value) {
-    case 'UPCOMING':
-      return '未开始'
-    case 'ACTIVE':
-      return '进行中'
-    case 'ENDED':
-      return '已结束'
-    default:
-      return '未知'
-  }
-})
-
-const statusClass = computed(() => {
-  if (taskPhase.value === 'ACTIVE') return 'bg-primary-50 text-primary-700'
-  return 'bg-calm-100 text-calm-600'
-})
-
-// 计算属性：日期范围
-const formatDateRange = computed(() => {
-  if (!task.value) return ''
-
-  const startDate = new Date(task.value.startDate)
-  const endDate = new Date(task.value.endDate)
-
-  return `${startDate.getMonth() + 1}/${startDate.getDate()} - ${endDate.getMonth() + 1}/${endDate.getDate()}`
-})
-
 // 计算属性：打卡相关
 const hasCheckedInToday = computed(() => {
   if (!task.value) return false
@@ -359,7 +165,7 @@ const checkInHistory = computed(() => {
 })
 
 const recentCheckIns = computed(() => {
-  return checkInHistory.value.sort((a, b) => b.timestamp - a.timestamp).slice(0, 5)
+  return [...checkInHistory.value].sort((a, b) => b.timestamp - a.timestamp).slice(0, 5)
 })
 
 const currentStreak = computed(() => {
@@ -388,51 +194,35 @@ const completionPercentage = computed(() => {
   return Math.min(100, Math.round((completedDays.value / targetDays.value) * 100))
 })
 
-const ringCircumference = 2 * Math.PI * 31
+const ringCircumference = 2 * Math.PI * 84
 const ringOffset = computed(() => ringCircumference * (1 - completionPercentage.value / 100))
 
-// 计算属性：最终状态（过期后）
-const finalStatusText = computed(() => getTaskOutcomeLabel(taskOutcome.value) || '已结束')
-
-const finalStatusClass = computed(() => {
-  return taskOutcome.value === 'COMPLETED' ? 'text-primary-700' : 'text-calm-600'
-})
-
-// 计算属性：打卡按钮
-const todayCheckInStatusText = computed(() => {
-  return hasCheckedInToday.value ? '已打卡' : '未打卡'
-})
-
-const todayCheckInStatusClass = computed(() => {
-  return hasCheckedInToday.value ? 'text-primary-700' : 'text-calm-500'
-})
-
-const checkInButtonText = computed(() => {
-  return hasCheckedInToday.value ? '今日已打卡' : '立即打卡'
-})
-
-const checkInButtonSubtext = computed(() => {
-  if (!hasCheckedInToday.value) return '记录今天的努力'
-  const days = currentStreak.value
-  return days > 0 ? `今天也做到了 · 连续 ${days} 天` : '今天也做到了'
-})
-
-const checkInButtonClass = computed(() => {
-  if (showCheckInBurst.value) {
-    return '!border !border-primary-600 !bg-primary-600 !text-white checkin-button-pop'
+// 任务名下方的一行：进行中看连续天数，未开始看开始日期，结束看结果
+const summary = computed(() => {
+  if (!task.value) return '任务不存在或已删除'
+  if (taskPhase.value === 'UPCOMING') {
+    const start = new Date(task.value.startDate)
+    return `${start.getMonth() + 1}月${start.getDate()}日开始`
   }
-  if (hasCheckedInToday.value) {
-    return '!border !border-primary-200 !bg-primary-50 !text-primary-700 cursor-default'
-  }
-  if (isCheckingIn.value) {
-    return '!bg-primary-500'
-  }
-  return ''
+  if (taskPhase.value === 'ENDED') return getTaskOutcomeLabel(taskOutcome.value) || '已结束'
+  return currentStreak.value > 0 ? `连续 ${currentStreak.value} 天` : '今天开始'
+})
+
+const progressText = computed(() => {
+  if (!task.value) return ''
+  if (task.value.type === 'DO_WANT') return `${completedDays.value} / ${targetDays.value} 天`
+  const stats = taskStats.value
+  return `冲动 ${stats?.associationCount || 0} 次，抗住 ${stats?.resistedCount || 0} 次`
 })
 
 // 方法：处理打卡
 const handleCheckIn = async () => {
-  if (!task.value || taskPhase.value !== 'ACTIVE' || hasCheckedInToday.value || isCheckingIn.value) {
+  if (
+    !task.value ||
+    taskPhase.value !== 'ACTIVE' ||
+    hasCheckedInToday.value ||
+    isCheckingIn.value
+  ) {
     return
   }
 
@@ -452,7 +242,7 @@ const handleCheckIn = async () => {
       navigator.vibrate?.(18)
     }
   } catch (error) {
-    console.error('打卡失败:', error)
+    notifyError(error, '打卡失败，请稍后重试')
   } finally {
     isCheckingIn.value = false
   }
@@ -474,10 +264,23 @@ const formatRecordDate = (timestamp: number) => {
     return `${date.getMonth() + 1}月${date.getDate()}日`
   }
 }
-
 </script>
 
 <style scoped>
+.check-in {
+  @apply relative flex h-[148px] w-[148px] items-center justify-center rounded-full bg-white
+         text-[24px] font-semibold text-primary-800 transition-colors duration-200
+         active:bg-primary-100;
+}
+
+.check-in.is-done {
+  @apply bg-primary-300 text-primary-900;
+}
+
+.check-in:focus-visible {
+  outline-color: white;
+}
+
 .checkin-button-pop {
   animation:
     checkin-button-pop 0.62s cubic-bezier(0.22, 1.4, 0.36, 1),
@@ -576,72 +379,12 @@ const formatRecordDate = (timestamp: number) => {
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) rotate(var(--angle))
-      translateY(calc(var(--distance) * -1)) scale(1) rotate(var(--spin));
-  }
-}
-
-.milestone-result {
-  animation: milestone-result-in 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
-}
-
-.comfort-result {
-  animation: comfort-result-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes comfort-result-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.milestone-result::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(
-    108deg,
-    transparent 34%,
-    rgba(255, 255, 255, 0.55) 50%,
-    transparent 66%
-  );
-  transform: translateX(-135%);
-  animation: milestone-result-shimmer 6.2s ease-in-out 1.1s infinite;
-}
-
-@keyframes milestone-result-shimmer {
-  0%,
-  64% {
-    transform: translateX(-135%);
-  }
-  86%,
-  100% {
-    transform: translateX(135%);
-  }
-}
-
-@keyframes milestone-result-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateY(calc(var(--distance) * -1))
+      scale(1) rotate(var(--spin));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .milestone-result,
-  .milestone-result::after,
-  .comfort-result,
   .checkin-button-pop,
   .burst-ring,
   .burst-particle {

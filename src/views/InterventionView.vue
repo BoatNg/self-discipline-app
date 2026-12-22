@@ -1,57 +1,41 @@
 <template>
-  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-60px)] safe-insets">
-    <div class="flex justify-start">
-      <button
-        @click="cancelIntervention"
-        aria-label="退出干预"
-        class="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-calm-500 transition-colors hover:bg-calm-100 hover:text-calm-800"
+  <div class="focus-screen">
+    <button
+      type="button"
+      aria-label="退出干预"
+      class="relative z-10 -ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-100 active:bg-primary-700"
+      @click="cancelIntervention"
+    >
+      <svg
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
       >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      </button>
-    </div>
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
 
-    <div v-if="showSelection" class="flex flex-1 flex-col items-center">
-      <div class="mb-7 text-center">
-        <p class="eyebrow">干预</p>
-        <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">选一个方式停下来</h2>
-        <p class="mt-1.5 text-[13px] text-calm-500">不用想太多，先选一个试试</p>
-      </div>
+    <div v-if="showSelection" class="mx-auto flex w-full max-w-md flex-1 flex-col">
+      <h1 class="focus-title mt-4">选一个方式停下来</h1>
 
-      <div class="mb-5 w-full max-w-md space-y-2.5">
+      <div class="mt-8 grid grid-cols-2 gap-3">
         <button
           v-for="intervention in interventions"
           :key="intervention.type"
+          type="button"
+          class="flex min-h-[128px] flex-col justify-between rounded-2xl bg-primary-700 p-4 text-left text-[18px] font-medium transition-colors duration-200 active:bg-primary-600"
           @click="selectIntervention(intervention.type)"
-          class="card card-hover flex w-full items-start gap-4 p-4 text-left"
-          :class="
-            selectedType === intervention.type
-              ? '!border-primary-400 !bg-primary-50'
-              : ''
-          "
         >
-          <span
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-            :class="
-              selectedType === intervention.type
-                ? 'bg-primary-600 text-white'
-                : 'bg-calm-100 text-calm-600'
-            "
-          >
+          <span class="text-primary-300">
             <svg
               v-if="intervention.icon === 'clock'"
-              width="19"
-              height="19"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -65,8 +49,8 @@
             </svg>
             <svg
               v-else-if="intervention.icon === 'wind'"
-              width="19"
-              height="19"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -81,8 +65,8 @@
             </svg>
             <svg
               v-else-if="intervention.icon === 'chat'"
-              width="19"
-              height="19"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -95,8 +79,8 @@
             </svg>
             <svg
               v-else
-              width="19"
-              height="19"
+              width="24"
+              height="24"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -109,19 +93,16 @@
               <circle cx="7.5" cy="7.5" r="1.2" />
             </svg>
           </span>
-          <span class="min-w-0">
-            <span class="block text-[15px] font-medium text-calm-900">{{ intervention.title }}</span>
-            <span class="mt-0.5 block text-[12px] leading-relaxed text-calm-500">
-              {{ intervention.description }}
-            </span>
-          </span>
+          {{ intervention.title }}
         </button>
       </div>
 
-      <button @click="selectRandom" class="btn-secondary">帮我随机选一个</button>
+      <button type="button" class="btn-invert-text mx-auto mt-4" @click="selectRandom">
+        随机选一个
+      </button>
     </div>
 
-    <div v-else class="flex-1">
+    <div v-else class="mx-auto flex w-full max-w-md flex-1 flex-col">
       <component :is="currentComponent" />
     </div>
   </div>
@@ -135,6 +116,7 @@ import TimerStep from '@/components/TimerStep.vue'
 import BreatheStep from '@/components/BreatheStep.vue'
 import DumpStep from '@/components/DumpStep.vue'
 import EmotionStep from '@/components/EmotionStep.vue'
+import { notifyError } from '@/utils/notify'
 import type { InterventionType } from '@/types'
 
 const router = useRouter()
@@ -142,30 +124,25 @@ const route = useRoute()
 const store = useUrgeStore()
 const currentComponent = shallowRef()
 const showSelection = ref(true)
-const selectedType = ref<InterventionType | null>(null)
 const interventions = ref([
   {
     type: 'TIMER' as InterventionType,
     title: '等待',
-    description: '什么都不做，看着时间过去',
     icon: 'clock'
   },
   {
     type: 'BREATHE' as InterventionType,
     title: '呼吸',
-    description: '跟着呼吸节奏，平静内心。吐气，准备开始',
     icon: 'wind'
   },
   {
     type: 'DUMP' as InterventionType,
     title: '倾诉',
-    description: '把此刻感受写下来',
     icon: 'chat'
   },
   {
     type: 'EMOTION' as InterventionType,
-    title: '情绪标定',
-    description: '识别并标记此刻的负面情绪',
+    title: '说出情绪',
     icon: 'emotion'
   }
 ])
@@ -174,49 +151,51 @@ const interventions = ref([
 const taskIdFromRoute = route.query.taskId as string
 const urgeIdFromRoute = route.query.urgeId as string
 
-// 初始化冲动记录（但不指定干预类型）
-let urgeLog: any = null
+// 当前干预记录 ID（异步创建后写入，供子组件通过 inject 读取）
+const activeUrgeLogId = ref<string | null>(null)
 
-onMounted(() => {
-  // 创建冲动记录，但不指定干预类型
-  if (urgeIdFromRoute) {
-    // 如果从路由传入了干预ID，找到对应的冲动记录
-    urgeLog = store.urgeLogs.find((log) => log.id === urgeIdFromRoute)
+onMounted(async () => {
+  try {
+    let urgeLog
+    if (urgeIdFromRoute) {
+      urgeLog = store.urgeLogs.find((log) => log.id === urgeIdFromRoute)
+    }
     if (!urgeLog) {
-      // 如果找不到，创建新的记录，但保留原有的 urgeId
-      urgeLog = store.startIntervention(null, urgeIdFromRoute)
+      // 没有可复用的记录时，创建一条新的冲动记录（不指定干预类型）
+      urgeLog = await store.startIntervention(null, urgeIdFromRoute || undefined)
+    } else {
+      // 复用已创建的记录：确保进入干预态
+      urgeLog = await store.startIntervention(null, urgeLog.id)
     }
-  } else {
-    // 如果没有干预ID，创建新的记录
-    urgeLog = store.startIntervention(null)
-  }
 
-  // 如果从路由中传入了任务ID，自动关联到当前的冲动记录
-  if (taskIdFromRoute && urgeLog) {
-    // 直接更新 store 中的记录
-    const logIndex = store.urgeLogs.findIndex((log) => log.id === urgeLog.id)
-    if (logIndex !== -1) {
-      store.urgeLogs[logIndex].taskId = taskIdFromRoute
+    activeUrgeLogId.value = urgeLog.id
+
+    // 如果从路由中传入了任务ID，自动关联到当前的冲动记录
+    if (taskIdFromRoute) {
+      await store.associateTask(urgeLog.id, taskIdFromRoute)
     }
+  } catch (err) {
+    notifyError(err, '创建冲动记录失败，请稍后重试')
   }
-
-  // 提供路由参数给子组件使用
-  provide('getRouteParams', () => ({
-    taskIdFromRoute,
-    urgeIdFromRoute,
-    urgeLogId: urgeLog?.id
-  }))
 })
 
-const selectIntervention = (type: InterventionType) => {
-  selectedType.value = type
+// 提供路由参数给子组件使用
+provide('getRouteParams', () => ({
+  taskIdFromRoute,
+  urgeIdFromRoute,
+  urgeLogId: activeUrgeLogId.value ?? urgeIdFromRoute ?? undefined
+}))
+
+const selectIntervention = async (type: InterventionType) => {
   showSelection.value = false
 
-  // 更新store中的干预类型
-  if (urgeLog) {
-    const logIndex = store.urgeLogs.findIndex((log) => log.id === urgeLog.id)
-    if (logIndex !== -1) {
-      store.urgeLogs[logIndex].assignedIntervention = type
+  // 先把干预类型写入云端，再切到对应步骤
+  const logId = activeUrgeLogId.value ?? urgeIdFromRoute
+  if (logId) {
+    try {
+      await store.assignIntervention(logId, type)
+    } catch (err) {
+      notifyError(err, '保存干预方式失败，请稍后重试')
     }
   }
 
@@ -233,16 +212,16 @@ const selectIntervention = (type: InterventionType) => {
 const selectRandom = () => {
   const interventionTypes: InterventionType[] = ['TIMER', 'BREATHE', 'DUMP', 'EMOTION']
   const randomType = interventionTypes[Math.floor(Math.random() * interventionTypes.length)]
-  selectIntervention(randomType)
+  void selectIntervention(randomType)
 }
 
-const cancelIntervention = () => {
-  // 静默保存未完成的日志
-  if (store.urgeLogs.length > 0) {
-    store.urgeLogs[0].isCompleted = false
+const cancelIntervention = async () => {
+  try {
+    // 静默保存未完成的日志（已完成的会被改回未完成）
+    await store.cancelIntervention()
+  } catch (err) {
+    notifyError(err, '退出干预失败，请稍后重试')
   }
-
-  store.cancelIntervention()
-  router.push('/')
+  await router.push('/')
 }
 </script>

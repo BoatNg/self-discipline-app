@@ -246,6 +246,69 @@
            hover:border-calm-300 hover:shadow-lift hover:-translate-y-0.5;
   }
 
+  /* 表单输入框：与登录页一致 */
+  .field-input {
+    @apply w-full min-h-[52px] rounded-xl border border-calm-300 bg-white px-4 py-3 text-[16px]
+           leading-snug text-calm-900 placeholder:text-calm-500
+           transition-colors duration-200
+           focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600
+           disabled:bg-calm-50 disabled:text-calm-500;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-[14px] font-medium text-calm-700;
+  }
+
+  /* 整行可点的列表项 */
+  .row-link {
+    @apply flex min-h-[56px] w-full items-center justify-between gap-3 text-left text-[16px]
+           text-calm-900;
+  }
+
+  /* 纯文字按钮 */
+  .btn-text {
+    @apply inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary-700
+           disabled:opacity-45;
+  }
+
+  /* 圆圈打勾：可见 24px，热区 44px */
+  .tick {
+    @apply relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2
+           border-calm-300 text-transparent transition-colors duration-200
+           active:border-primary-600 active:bg-primary-600 active:text-white;
+  }
+
+  .tick::after {
+    content: '';
+    @apply absolute -inset-2.5;
+  }
+
+  /* 干预流程：全屏深绿，隔开其他一切 */
+  .focus-screen {
+    @apply fixed inset-0 z-10 flex flex-col overflow-y-auto overflow-x-hidden bg-primary-800 px-5
+           text-white;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  }
+
+  .focus-screen :focus-visible {
+    outline-color: white;
+  }
+
+  .focus-title {
+    @apply text-[28px] font-semibold leading-tight;
+  }
+
+  .btn-invert {
+    @apply inline-flex min-h-[56px] w-full items-center justify-center rounded-full bg-white px-6
+           text-[17px] font-semibold text-primary-800 transition-colors duration-200
+           active:bg-primary-100 disabled:bg-primary-700 disabled:text-primary-300;
+  }
+
+  .btn-invert-text {
+    @apply inline-flex min-h-[44px] items-center justify-center px-4 text-[15px] text-primary-100;
+  }
+
   .stat-value {
     @apply text-[26px] leading-none font-semibold tracking-tight text-calm-900 tabular-nums;
   }

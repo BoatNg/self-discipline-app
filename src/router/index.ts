@@ -1,5 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import { useItemStore } from '@/stores/useItemStore'
+import { useCloudStore } from '@/stores/useCloudStore'
 
 /**
  * 用 hash 路由（URL 形如 /?sharecode=xxx#/settings）。
@@ -12,6 +14,12 @@ import { useUrgeStore } from '@/stores/useUrgeStore'
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('@/views/LoginView.vue'),
+      meta: { title: '登录', public: true }
+    },
     {
       path: '/',
       name: 'home',
@@ -37,10 +45,40 @@ const router = createRouter({
       meta: { title: '记录' }
     },
     {
+      path: '/items',
+      name: 'items',
+      component: () => import('@/views/items/ItemsView.vue'),
+      meta: { title: '事项' }
+    },
+    {
+      path: '/items/inbox',
+      name: 'items-inbox',
+      component: () => import('@/views/items/InboxView.vue'),
+      meta: { title: '收件箱' }
+    },
+    {
+      path: '/items/someday',
+      name: 'items-someday',
+      component: () => import('@/views/items/SomedayView.vue'),
+      meta: { title: '以后再说' }
+    },
+    {
+      path: '/items/project/create',
+      name: 'items-project-create',
+      component: () => import('@/views/items/ProjectCreateView.vue'),
+      meta: { title: '新建项目' }
+    },
+    {
+      path: '/items/project/:id',
+      name: 'items-project-detail',
+      component: () => import('@/views/items/ProjectDetailView.vue'),
+      meta: { title: '项目' }
+    },
+    {
       path: '/history/detail',
       name: 'history-detail',
       component: () => import('@/views/HistoryDetailView.vue'),
-      meta: { title: '历史记录' }
+      meta: { title: '全部记录' }
     },
     {
       path: '/settings',
@@ -52,25 +90,13 @@ const router = createRouter({
       path: '/checkin/:taskId',
       name: 'checkin',
       component: () => import('@/views/CheckInView.vue'),
-      meta: { title: '每日打卡' }
+      meta: { title: '打卡' }
     },
     {
       path: '/task/create',
       name: 'task-create',
       component: () => import('@/views/TaskCreateView.vue'),
       meta: { title: '创建任务' }
-    },
-    {
-      path: '/nian',
-      name: 'nian',
-      component: () => import('@/views/NianListView.vue'),
-      meta: { title: '念' }
-    },
-    {
-      path: '/nian/:id',
-      name: 'nian-detail',
-      component: () => import('@/views/NianDetailView.vue'),
-      meta: { title: '写一念' }
     },
     {
       path: '/:pathMatch(.*)*',
@@ -83,23 +109,45 @@ const router = createRouter({
   }
 })
 
-router.beforeEach((to, _, next) => {
+router.beforeEach(async (to) => {
   document.title = to.meta.title ? `${to.meta.title} - 一念` : '一念'
 
-  if (to.meta.requiresIntervention) {
-    const store = useUrgeStore()
-
-    // 允许访问/intervention来初始化状态，但阻止直接访问/result
-    if (to.name === 'result' && !store.isInIntervention) {
-      console.log('阻止直接访问结果页面')
-      next('/')
-      return
+  const cloudStore = useCloudStore()
+  if (!cloudStore.initialized) {
+    try {
+      await cloudStore.init()
+    } catch (err) {
+      console.warn('[登录态] 初始化失败:', (err as Error).message)
     }
-
-    // /intervention 页面会在mounted中设置isInIntervention为true
   }
 
-  next()
+  if (to.name === 'login') {
+    return cloudStore.isSignedIn ? '/' : true
+  }
+
+  if (!cloudStore.isSignedIn) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  // 已登录但云端数据尚未加载完成（首次进入 / 刷新）时先拉取
+  const store = useUrgeStore()
+  const itemStore = useItemStore()
+  if (!store.loaded || !itemStore.loaded) {
+    try {
+      await cloudStore.ensureDataLoaded()
+    } catch (err) {
+      console.warn('[云端] 加载用户数据失败:', (err as Error).message)
+    }
+  }
+
+  if (to.meta.requiresIntervention) {
+    // 允许访问 /intervention 来初始化状态，但阻止直接访问 /result
+    if (to.name === 'result' && !store.isInIntervention) {
+      return '/'
+    }
+  }
+
+  return true
 })
 
 export default router

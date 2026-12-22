@@ -36,6 +36,8 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
+      // 线上托管按分享码校验访问，manifest 请求默认不带 cookie 会 403
+      useCredentials: true,
       includeAssets: [
         'favicon.svg',
         'apple-touch-icon.png',

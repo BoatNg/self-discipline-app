@@ -1,97 +1,66 @@
 <template>
-  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-120px)]">
-    <div class="mb-6">
-      <p class="eyebrow">任务</p>
-      <h2 class="mt-1.5 text-[22px] font-semibold tracking-tight text-calm-900">创建新任务</h2>
+  <form class="space-y-6 pt-2" @submit.prevent="createTask">
+    <div>
+      <label for="task-name" class="field-label">任务名称</label>
+      <input
+        id="task-name"
+        v-model="form.name"
+        type="text"
+        autocomplete="off"
+        :placeholder="form.type === 'DO_WANT' ? '例如：每天读书 30 分钟' : '例如：不刷短视频'"
+        class="field-input"
+      />
     </div>
 
-    <div class="space-y-6">
-      <div>
-        <label for="task-name" class="mb-2 block text-[13px] font-medium text-calm-700">
-          任务名称
-        </label>
-        <input
-          id="task-name"
-          v-model="form.name"
-          type="text"
-          placeholder="例如：每天读书 30 分钟"
-          class="w-full rounded-xl border border-calm-300 bg-white px-4 py-3 text-[15px] text-calm-900 placeholder:text-calm-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
-        />
+    <div role="group" aria-label="任务类型">
+      <div class="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          class="type-option"
+          :class="{ 'is-selected': form.type === 'DO_WANT' }"
+          :aria-pressed="form.type === 'DO_WANT'"
+          @click="form.type = 'DO_WANT'"
+        >
+          想养成
+        </button>
+        <button
+          type="button"
+          class="type-option"
+          :class="{ 'is-selected': form.type === 'DONT_WANT' }"
+          :aria-pressed="form.type === 'DONT_WANT'"
+          @click="form.type = 'DONT_WANT'"
+        >
+          想戒掉
+        </button>
       </div>
+    </div>
 
-      <div>
-        <p class="mb-2 text-[13px] font-medium text-calm-700">任务类型</p>
-        <div class="grid grid-cols-2 gap-3">
-          <button
-            @click="form.type = 'DO_WANT'"
-            class="min-h-[92px] rounded-xl border p-4 text-left transition-all duration-200 ease-swift"
-            :class="
-              form.type === 'DO_WANT'
-                ? 'border-primary-500 bg-primary-50'
-                : 'border-calm-200 bg-white hover:border-primary-300 hover:bg-primary-50/40'
-            "
-          >
-            <span class="text-[15px] font-semibold text-calm-900">修</span>
-            <span class="mt-1 block text-[12px] leading-relaxed text-calm-500">目标打卡</span>
-          </button>
-          <button
-            @click="form.type = 'DONT_WANT'"
-            class="min-h-[92px] rounded-xl border p-4 text-left transition-all duration-200 ease-swift"
-            :class="
-              form.type === 'DONT_WANT'
-                ? 'border-clay-500 bg-clay-50'
-                : 'border-calm-200 bg-white hover:border-clay-300 hover:bg-clay-50/40'
-            "
-          >
-            <span class="text-[15px] font-semibold text-calm-900">克</span>
-            <span class="mt-1 block text-[12px] leading-relaxed text-calm-500">冲动控制</span>
-          </button>
+    <div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="min-w-0">
+          <label for="start-date" class="field-label">开始</label>
+          <input id="start-date" v-model="form.startDate" type="date" class="field-input !px-3" />
+        </div>
+        <div class="min-w-0">
+          <label for="end-date" class="field-label">结束</label>
+          <input id="end-date" v-model="form.endDate" type="date" class="field-input !px-3" />
         </div>
       </div>
-
-      <div>
-        <p class="mb-2 text-[13px] font-medium text-calm-700">任务周期</p>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="start-date" class="mb-1 block text-[12px] text-calm-500">开始日期</label>
-            <input
-              id="start-date"
-              v-model="form.startDate"
-              type="date"
-              class="w-full rounded-xl border border-calm-300 bg-white px-3 py-3 text-[13px] text-calm-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
-            />
-          </div>
-          <div>
-            <label for="end-date" class="mb-1 block text-[12px] text-calm-500">结束日期</label>
-            <input
-              id="end-date"
-              v-model="form.endDate"
-              type="date"
-              class="w-full rounded-xl border border-calm-300 bg-white px-3 py-3 text-[13px] text-calm-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
-            />
-          </div>
-        </div>
-        <p class="mt-3 text-[12px] text-calm-500">
-          任务周期：<span class="font-medium text-calm-700">{{ totalDays }}</span> 天
-        </p>
-      </div>
-
-      <div v-if="errorMessage" class="rounded-xl border border-clay-200 bg-clay-50 p-3">
-        <p class="text-[13px] text-clay-600">{{ errorMessage }}</p>
-      </div>
+      <p class="mt-2 text-[14px] tabular-nums text-calm-500">
+        {{ totalDays > 0 ? `共 ${totalDays} 天` : '结束日期不能早于开始日期' }}
+      </p>
     </div>
 
-    <div class="mt-auto space-y-3 pt-8">
-      <button
-        @click="createTask"
-        :disabled="!isFormValid || isCreating"
-        class="btn-primary w-full"
-      >
-        {{ isCreating ? '创建中...' : '创建任务' }}
-      </button>
-      <button @click="cancel" class="btn-secondary w-full">取消</button>
-    </div>
-  </div>
+    <p v-if="errorMessage" class="text-[14px] text-clay-600" role="alert">{{ errorMessage }}</p>
+
+    <button
+      type="submit"
+      :disabled="!isFormValid || isCreating"
+      class="btn-primary min-h-[52px] w-full"
+    >
+      {{ isCreating ? '创建中...' : '创建任务' }}
+    </button>
+  </form>
 </template>
 
 <script setup lang="ts">
@@ -140,8 +109,6 @@ const isFormValid = computed(() => {
 // 初始化日期
 onMounted(() => {
   const today = new Date()
-  const tomorrow = new Date(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
   const nextMonth = new Date(today)
   nextMonth.setMonth(nextMonth.getMonth() + 1)
 
@@ -180,7 +147,7 @@ const createTask = async () => {
     }
 
     // 创建任务
-    store.addTask(
+    await store.addTask(
       form.value.name.trim(),
       form.value.type,
       startTimestamp,
@@ -189,23 +156,22 @@ const createTask = async () => {
       undefined // 自定义天数
     )
 
-    // 显示成功提示
-    setTimeout(() => {
-      router.push('/')
-    }, 500)
+    await router.push('/')
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '创建任务失败'
   } finally {
     isCreating.value = false
   }
 }
-
-// 取消
-const cancel = () => {
-  router.push('/')
-}
 </script>
 
 <style scoped>
-/* 自定义样式 */
+.type-option {
+  @apply min-h-[64px] rounded-xl border border-calm-300 bg-white text-[17px] font-medium
+         text-calm-700 transition-colors duration-200;
+}
+
+.type-option.is-selected {
+  @apply border-primary-600 bg-primary-600 text-white;
+}
 </style>

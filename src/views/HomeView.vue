@@ -1,226 +1,94 @@
 <template>
-  <div class="animate-page-enter flex flex-col min-h-[calc(100vh-120px)]">
-    <!-- 今日 -->
-    <section class="mb-7">
-      <p class="eyebrow">今天</p>
-      <div class="mt-1.5 flex items-baseline justify-between gap-4">
-        <h2 class="text-[22px] font-semibold tracking-tight text-calm-900">{{ dateLabel }}</h2>
-        <p class="text-[13px] text-calm-500">{{ summaryLine }}</p>
-      </div>
-    </section>
+  <div>
+    <WaveHero :peaks="todayPeaks">
+      <p class="text-[14px] text-primary-200">{{ dateLabel }}</p>
+      <h1 class="mt-6 text-[36px] font-semibold leading-tight">冲动来了</h1>
+      <p class="mt-1 text-[14px] text-primary-200">{{ summaryLine }}</p>
+      <button type="button" class="pause-btn" @click="startIntervention()">先停 60 秒</button>
+    </WaveHero>
 
-    <!-- 主行动 -->
-    <button
-      @click="startIntervention()"
-      class="group relative mb-7 w-full overflow-hidden rounded-2xl border border-primary-200 bg-primary-50 px-6 py-6 text-left transition-all duration-200 ease-swift hover:border-primary-300 hover:bg-primary-100 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:ring-offset-2 focus-visible:ring-offset-calm-50"
-    >
-      <!-- 很淡的呼吸波纹，避免纯色块 -->
-      <svg
-        class="pointer-events-none absolute -bottom-12 -right-8 h-44 w-44 text-primary-300/45"
-        viewBox="0 0 176 176"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.2"
-        aria-hidden="true"
-      >
-        <circle cx="88" cy="88" r="40" />
-        <circle cx="88" cy="88" r="58" />
-        <circle cx="88" cy="88" r="76" />
-      </svg>
-      <p class="relative text-[11px] font-medium uppercase tracking-[0.14em] text-primary-700">冲动来了</p>
-      <p class="relative mt-2 pr-16 text-[20px] font-semibold tracking-tight text-primary-900">先停 60 秒</p>
-      <p class="relative mt-1.5 pr-16 text-[13px] text-primary-700/80">不用解释，不用选任务</p>
-      <span
-        class="absolute right-6 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-primary-600 text-white transition-transform duration-200 group-hover:translate-x-0.5"
-        aria-hidden="true"
-      >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M5 12h14" />
-          <path d="m13 6 6 6-6 6" />
-        </svg>
-      </span>
-    </button>
-
-    <!-- 今日数据 -->
-    <section class="mb-9">
-      <div class="grid grid-cols-4 divide-x divide-calm-200 border-y border-calm-200">
-        <div class="py-4 pr-3">
-          <p class="text-[11px] text-calm-500">冲动</p>
-          <p class="stat-value mt-1.5">{{ store.todayCount }}</p>
-        </div>
-        <div class="px-3 py-4">
-          <p class="text-[11px] text-calm-500">抗住</p>
-          <p class="stat-value mt-1.5">{{ todayResisted }}</p>
-        </div>
-        <div class="px-3 py-4">
-          <p class="text-[11px] text-calm-500">打卡</p>
-          <p class="stat-value mt-1.5">{{ store.todayCheckInCount }}</p>
-        </div>
-        <div class="py-4 pl-3">
-          <p class="text-[11px] text-calm-500">完成率</p>
-          <p class="stat-value mt-1.5">
-            {{ store.todayDoWantCompletionRate }}<span class="text-[14px] font-normal text-calm-400">%</span>
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 任务 -->
-    <section class="mb-9">
-      <div class="mb-3 flex items-baseline justify-between">
-        <h3 class="section-title">我的任务</h3>
+    <section class="pb-6 pt-5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-[17px] font-semibold text-calm-900">我的任务</h2>
         <button
+          type="button"
+          class="-mr-2 min-h-[44px] px-2 text-[14px] font-medium text-primary-700"
           @click="goToCreateTask"
-          class="min-h-[44px] px-1 text-[13px] font-medium text-primary-700 hover:text-primary-800"
         >
           新建
         </button>
       </div>
 
-      <div
-        v-if="sortedTasks.length === 0"
-        class="rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-5 py-7 text-center"
-      >
-        <img :src="habitImg" alt="" class="mx-auto mb-4 h-32 w-auto select-none" />
-        <p class="text-[14px] text-calm-600">还没有进行中的任务</p>
-        <p class="mt-1 text-[13px] leading-relaxed text-calm-400">
-          把想改掉的习惯写下来，冲动时就有地方放
-        </p>
-        <button @click="goToCreateTask" class="btn-secondary mt-4 min-h-[40px] px-4 py-2 text-[13px]">
-          创建第一个任务
-        </button>
-      </div>
+      <p v-if="sortedTasks.length === 0" class="py-10 text-center text-[14px] text-calm-500">
+        还没有任务
+      </p>
 
-      <ul v-else class="space-y-3">
+      <ul v-else class="divide-y divide-calm-200">
         <li
           v-for="task in sortedTasks"
           :key="task.id"
-          class="card card-hover flex items-center justify-between gap-4 p-4"
+          class="flex min-h-[68px] items-center justify-between gap-4 py-2"
         >
           <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <span
-                class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium"
-                :class="
-                  task.type === 'DO_WANT'
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'bg-calm-100 text-calm-600'
-                "
-              >
-                {{ task.type === 'DO_WANT' ? '想做' : '不做' }}
-              </span>
-              <p class="truncate text-[15px] font-medium text-calm-900">{{ task.name }}</p>
-            </div>
-            <p class="mt-1 text-[12px] text-calm-500">{{ getTaskStatusText(task) }}</p>
-          </div>
-
-          <button
-            @click="handleTaskClick(task)"
-            class="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-full px-4 text-[13px] font-medium transition-colors duration-200"
-            :class="getTaskButtonClass(task)"
-          >
-            {{ getTaskButtonText(task) }}
-          </button>
-        </li>
-      </ul>
-    </section>
-
-    <!-- 念 -->
-    <section class="mb-9">
-      <div class="mb-3 flex items-baseline justify-between">
-        <h3 class="section-title">念</h3>
-        <div class="flex items-center gap-3">
-          <button
-            @click="goToNewNian"
-            class="min-h-[44px] text-[13px] font-medium text-primary-700 hover:text-primary-800"
-          >
-            写一念
-          </button>
-          <button
-            v-if="store.recentNians.length > 0"
-            @click="goToNianList"
-            class="min-h-[44px] text-[13px] text-calm-500 hover:text-calm-700"
-          >
-            全部
-          </button>
-        </div>
-      </div>
-
-      <div
-        v-if="store.recentNians.length === 0"
-        class="rounded-xl border border-dashed border-calm-300 bg-calm-50/40 px-5 py-6 text-center"
-      >
-        <img :src="diaryImg" alt="" class="mx-auto mb-3 h-28 w-auto select-none" />
-        <p class="text-[14px] text-calm-600">记录经验感悟，沉淀成长</p>
-        <button
-          @click="goToNewNian"
-          class="mt-3 min-h-[44px] text-[13px] font-medium text-primary-700 hover:text-primary-800"
-        >
-          写下第一念
-        </button>
-      </div>
-
-      <ul v-else class="space-y-3">
-        <li
-          v-for="nian in store.recentNians"
-          :key="nian.id"
-          @click="goToNianDetail(nian.id)"
-          class="card card-hover cursor-pointer p-4"
-        >
-          <div class="mb-1.5 flex items-center gap-2">
-            <MoodIcon :mood="nian.mood" :size="15" />
-            <span class="text-[11px] text-calm-400">{{ formatDate(nian.timestamp) }}</span>
-          </div>
-          <div
-            class="line-clamp-2 text-[14px] leading-relaxed text-calm-700"
-            v-html="nian.content"
-          ></div>
-          <div v-if="nian.tags.length > 0" class="mt-2 flex flex-wrap gap-1.5">
-            <span
-              v-for="tag in nian.tags"
-              :key="tag"
-              class="rounded-full bg-calm-100 px-2 py-0.5 text-[11px] text-calm-600"
+            <p
+              class="truncate text-[16px]"
+              :class="store.isTaskActive(task) ? 'text-calm-900' : 'text-calm-500'"
             >
-              #{{ tag }}
-            </span>
+              {{ task.name }}
+            </p>
+            <p v-if="getTaskNote(task)" class="text-[13px] tabular-nums text-calm-500">
+              {{ getTaskNote(task) }}
+            </p>
           </div>
+
+          <template v-if="store.isTaskActive(task)">
+            <!-- 想做的事：圆圈打勾 -->
+            <button
+              v-if="task.type === 'DO_WANT'"
+              type="button"
+              class="check-btn"
+              :class="{ 'is-done': store.hasCheckedInToday(task.id) }"
+              :aria-label="`${store.hasCheckedInToday(task.id) ? '已打卡' : '打卡'}：${task.name}`"
+              @click="handleTaskClick(task)"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            </button>
+            <!-- 不做的事：冲动来了就停 -->
+            <button
+              v-else
+              type="button"
+              class="stop-btn"
+              :aria-label="`干预：${task.name}`"
+              @click="handleTaskClick(task)"
+            >
+              干预
+            </button>
+          </template>
         </li>
       </ul>
     </section>
-
-    <!-- 使用说明：低频信息，收起来 -->
-    <details class="rounded-xl border border-calm-200 bg-white px-4 py-3">
-      <summary
-        class="flex min-h-[32px] cursor-pointer list-none items-center text-[13px] font-medium text-calm-600"
-      >
-        使用说明
-      </summary>
-      <ul class="mt-2 space-y-1.5 text-[13px] leading-relaxed text-calm-500">
-        <li>有冲动时，点上面的「先停 60 秒」</li>
-        <li>想培养习惯，点任务右侧的按钮</li>
-        <li>不需要解释原因，退出干预不算失败</li>
-        <li>所有数据只保存在你的设备上</li>
-      </ul>
-    </details>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import habitImg from '@/assets/illustrations/healthy-habit.svg'
-import diaryImg from '@/assets/illustrations/diary.svg'
-import MoodIcon from '@/components/MoodIcon.vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import WaveHero from '@/components/WaveHero.vue'
+import { notifyError } from '@/utils/notify'
+import { getTodayPeaks } from '@/utils/urgeWave'
 import type { Task } from '@/types'
 
 const router = useRouter()
@@ -229,9 +97,11 @@ const store = useUrgeStore()
 const dateLabel = computed(() => {
   const d = new Date()
   const monthDay = d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })
-  const weekday = d.toLocaleDateString('zh-CN', { weekday: 'long' })
-  return `${monthDay} · ${weekday}`
+  const weekday = d.toLocaleDateString('zh-CN', { weekday: 'short' })
+  return `${monthDay} ${weekday}`
 })
+
+const todayPeaks = computed(() => getTodayPeaks(store.urgeLogs))
 
 const todayResisted = computed(() => {
   const start = new Date()
@@ -241,24 +111,9 @@ const todayResisted = computed(() => {
 })
 
 const summaryLine = computed(() => {
-  if (store.todayCount === 0) return '今天还没有冲动记录'
-  return `抗住 ${todayResisted.value} / 共 ${store.todayCount} 次`
+  if (store.todayCount === 0) return '今天还没有冲动'
+  return `今天抗住 ${todayResisted.value} / 共 ${store.todayCount} 次`
 })
-
-
-
-const formatDate = (ts: number): string => {
-  const d = new Date(ts)
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const hour = String(d.getHours()).padStart(2, '0')
-  const min = String(d.getMinutes()).padStart(2, '0')
-  return `${month}-${day} ${hour}:${min}`
-}
-
-const goToNianList = () => router.push('/nian')
-const goToNianDetail = (id: string) => router.push(`/nian/${id}`)
-const goToNewNian = () => router.push('/nian/new')
 
 // 计算属性：获取排序后的任务列表
 const sortedTasks = computed(() => {
@@ -282,18 +137,20 @@ const sortedTasks = computed(() => {
   })
 })
 
-const startIntervention = (taskId?: string) => {
-  // 先创建一个冲动记录（干预类型将在 InterventionView 中设置）
-  const urgeLog = store.startIntervention('TIMER')
-  const urgeId = urgeLog.id
+const startIntervention = async (taskId?: string) => {
+  try {
+    // 先创建一个冲动记录（干预类型将在 InterventionView 中设置）
+    const urgeLog = await store.startIntervention('TIMER')
+    const urgeId = urgeLog.id
 
-  const query: Record<string, string> = {}
-  if (taskId) query.taskId = taskId
-  if (urgeId) query.urgeId = urgeId
+    const query: Record<string, string> = {}
+    if (taskId) query.taskId = taskId
+    if (urgeId) query.urgeId = urgeId
 
-  router.push({ path: '/intervention', query }).catch((err) => {
-    console.error('路由跳转失败:', err)
-  })
+    await router.push({ path: '/intervention', query })
+  } catch (err) {
+    notifyError(err, '发起干预失败，请稍后重试')
+  }
 }
 
 // 处理任务点击
@@ -308,50 +165,11 @@ const handleTaskClick = (task: Task) => {
   }
 }
 
-// 获取任务状态文本
-const getTaskStatusText = (task: Task) => {
+// 任务名下方的一行小字；没有值得说的就不显示
+const getTaskNote = (task: Task) => {
   if (!store.isTaskActive(task)) return '未开始'
-
-  if (task.type === 'DONT_WANT') {
-    const stats = store.getTaskStats(task.id)
-    if (stats) {
-      const resistedCount = stats.resistedCount || 0
-      const totalCount = stats.associationCount || 0
-      return `冲动 ${totalCount} 次，抗住 ${resistedCount} 次`
-    }
-    return '尚未关联冲动记录'
-  }
-
-  const hasCheckedIn = store.hasCheckedInToday(task.id)
-  return hasCheckedIn ? '今日已打卡' : '今日未打卡'
-}
-
-// 获取任务按钮文本
-const getTaskButtonText = (task: Task) => {
-  if (!store.isTaskActive(task)) return '未开始'
-
-  if (task.type === 'DO_WANT') {
-    const hasCheckedIn = store.hasCheckedInToday(task.id)
-    return hasCheckedIn ? '已打卡' : '打卡'
-  }
-
-  return '干预'
-}
-
-// 获取任务按钮样式
-const getTaskButtonClass = (task: Task) => {
-  if (!store.isTaskActive(task)) {
-    return 'border border-calm-200 bg-calm-50 text-calm-400 cursor-not-allowed'
-  }
-
-  if (task.type === 'DO_WANT') {
-    const hasCheckedIn = store.hasCheckedInToday(task.id)
-    return hasCheckedIn
-      ? 'border border-primary-200 bg-primary-50 text-primary-700 cursor-default'
-      : 'bg-primary-600 text-white hover:bg-primary-700'
-  }
-
-  return 'border border-calm-300 bg-white text-calm-800 hover:border-calm-400 hover:bg-calm-100'
+  const streak = store.getTaskStreak(task.id)
+  return streak > 0 ? `连续 ${streak} 天` : ''
 }
 
 // 跳转到创建任务页面
@@ -359,3 +177,28 @@ const goToCreateTask = () => {
   router.push('/task/create')
 }
 </script>
+
+<style scoped>
+.pause-btn {
+  @apply mt-6 min-h-[56px] w-full rounded-full bg-white text-[17px] font-semibold text-primary-800
+         transition-colors duration-200 active:bg-primary-100;
+}
+
+.pause-btn:focus-visible {
+  outline-color: white;
+}
+
+.check-btn {
+  @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-calm-300
+         text-transparent transition-colors duration-200 active:border-primary-600;
+}
+
+.check-btn.is-done {
+  @apply border-primary-600 bg-primary-600 text-white;
+}
+
+.stop-btn {
+  @apply min-h-[44px] shrink-0 rounded-full bg-primary-100 px-5 text-[14px] font-medium
+         text-primary-800 transition-colors duration-200 active:bg-primary-200;
+}
+</style>

@@ -1,0 +1,235 @@
+<template>
+  <div class="pt-2">
+    <p v-if="!project" class="py-16 text-center text-[14px] text-calm-500">项目不存在或已删除</p>
+
+    <template v-else>
+      <h2 class="break-words text-[26px] font-semibold leading-snug text-calm-900">
+        {{ project.title }}
+      </h2>
+      <p class="mt-1.5 text-[16px] leading-relaxed text-calm-600">{{ project.outcome }}</p>
+      <p v-if="project.completedAt" class="mt-1.5 text-[14px] tabular-nums text-primary-700">
+        完成于 {{ formatFullDateTime(project.completedAt) }}
+      </p>
+
+      <section v-if="!project.archived" class="mt-7">
+        <h3 class="text-[14px] font-medium" :class="isStalled ? 'text-clay-600' : 'text-calm-500'">
+          {{ isStalled ? `已停滞 ${stalledDays} 天` : '下一步' }}
+        </h3>
+
+        <div v-if="activeNext" class="flex min-h-[60px] items-center gap-3 py-2">
+          <button
+            type="button"
+            class="tick"
+            :aria-label="`完成：${activeNext.content}`"
+            :disabled="completing"
+            @click="completeNext"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5 12.5 4.5 4.5L19 7.5" />
+            </svg>
+          </button>
+          <div class="min-w-0 flex-1">
+            <p class="break-words text-[16px] leading-snug text-calm-900">
+              {{ activeNext.content }}
+            </p>
+            <p class="mt-0.5 text-[13px] tabular-nums text-calm-500">
+              {{ nextTimeText(activeNext) }}
+            </p>
+          </div>
+        </div>
+
+        <template v-else-if="isStalled">
+          <form v-if="nextFormOpen" class="mt-3 space-y-3" @submit.prevent="saveNextAction">
+            <input
+              id="detail-next-content"
+              v-model="nextContent"
+              type="text"
+              autocomplete="off"
+              aria-label="下一个具体动作"
+              placeholder="例如：先问清楚需要哪些材料"
+              class="field-input"
+              :disabled="savingNext"
+            />
+            <DateTimePicker
+              id="detail-next-time"
+              v-model="nextTime"
+              aria-label="下一个动作的时间"
+              :disabled="savingNext"
+            />
+            <p v-if="nextError" class="text-[14px] text-clay-600" role="alert">{{ nextError }}</p>
+            <button type="submit" class="btn-primary min-h-[52px] w-full" :disabled="savingNext">
+              {{ savingNext ? '保存中...' : '保存下一步' }}
+            </button>
+          </form>
+          <button
+            v-else
+            type="button"
+            class="btn-primary mt-3 min-h-[52px] w-full"
+            @click="openNextForm"
+          >
+            补一个下一步
+          </button>
+        </template>
+      </section>
+
+      <section v-if="doneItems.length > 0" class="mt-7">
+        <h3 class="text-[14px] font-medium text-calm-500">已完成</h3>
+        <ul class="divide-y divide-calm-200">
+          <li
+            v-for="item in doneItems"
+            :key="item.id"
+            class="flex min-h-[52px] items-center justify-between gap-3 py-2"
+          >
+            <span class="min-w-0 break-words text-[16px] text-calm-600">{{ item.content }}</span>
+            <span v-if="item.completedAt" class="shrink-0 text-[14px] tabular-nums text-calm-500">{{
+              formatMonthDay(item.completedAt)
+            }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <FollowUpModal v-if="followUpProjectId" :project-id="followUpProjectId" />
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useItemStore } from '@/stores/useItemStore'
+import FollowUpModal from '@/components/items/FollowUpModal.vue'
+import DateTimePicker from '@/components/ui/DateTimePicker.vue'
+import { useNow } from '@/composables/useNow'
+import {
+  DAY_MS,
+  defaultScheduleTimestamp,
+  formatFullDateTime,
+  formatMonthDay
+} from '@/utils/scheduleGroups'
+import { notifyError } from '@/utils/notify'
+import type { Item } from '@/types'
+
+const route = useRoute()
+const store = useItemStore()
+const now = useNow()
+
+const projectId = computed(() => String(route.params.id ?? ''))
+const project = computed(() => store.getProject(projectId.value))
+
+const activeNext = computed(() => {
+  const id = project.value?.nextActionId
+  if (!id) return null
+  const item = store.getItem(id)
+  if (!item) return null
+  return item.status === 'actionable' || item.status === 'waiting' ? item : null
+})
+
+const hasPendingFollowUp = computed(() => {
+  return store.pendingFollowUpProjects.some((p) => p.id === projectId.value)
+})
+
+const isStalled = computed(() => {
+  return (
+    !!project.value && !project.value.archived && !activeNext.value && !hasPendingFollowUp.value
+  )
+})
+
+const stalledDays = computed(() => {
+  if (!project.value) return 0
+  const since = project.value.stalledSince ?? project.value.createdAt
+  return Math.max(0, Math.floor((now.value - since) / DAY_MS))
+})
+
+const doneItems = computed(() => {
+  return store.items
+    .filter((item) => item.projectId === projectId.value && item.status === 'done')
+    .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+})
+
+const followUpProjectId = computed(() => {
+  const id = store.pendingFollowUpProjects.find((p) => p.id === projectId.value)?.id
+  return id ?? null
+})
+
+const completing = ref(false)
+const nextFormOpen = ref(false)
+const nextContent = ref('')
+const nextTime = ref(defaultScheduleTimestamp())
+const nextError = ref('')
+const savingNext = ref(false)
+
+watch(
+  () => projectId.value,
+  () => {
+    nextFormOpen.value = false
+    nextContent.value = ''
+    nextError.value = ''
+    nextTime.value = defaultScheduleTimestamp()
+  }
+)
+
+function nextTimeText(item: Item) {
+  const time = item.status === 'waiting' ? (item.followUpAt ?? item.scheduledAt) : item.scheduledAt
+  return [
+    time ? formatFullDateTime(time) : '',
+    item.status === 'waiting' ? `等${item.waitingFor || '对方'}` : '',
+    item.isHardTime ? '硬性时间' : ''
+  ]
+    .filter(Boolean)
+    .join('，')
+}
+
+function openNextForm() {
+  nextContent.value = ''
+  nextTime.value = defaultScheduleTimestamp()
+  nextError.value = ''
+  nextFormOpen.value = true
+}
+
+async function saveNextAction() {
+  if (savingNext.value) return
+  const content = nextContent.value.trim()
+  if (!content) {
+    nextError.value = '请填写下一个具体动作'
+    return
+  }
+  const scheduledAt = nextTime.value
+  if (!Number.isFinite(scheduledAt)) {
+    nextError.value = '请为下一个动作选择时间'
+    return
+  }
+  nextError.value = ''
+  savingNext.value = true
+  try {
+    await store.chooseNextAction(projectId.value, { content, scheduledAt })
+    nextFormOpen.value = false
+  } catch (err) {
+    nextError.value = (err as Error).message || '保存失败，请重试'
+  } finally {
+    savingNext.value = false
+  }
+}
+
+async function completeNext() {
+  if (!activeNext.value || completing.value) return
+  completing.value = true
+  try {
+    await store.completeItem(activeNext.value.id)
+    // pendingFollowUpProjects 会驱动 FollowUpModal 弹出
+  } catch (err) {
+    notifyError(err, '完成事项失败，请稍后重试')
+  } finally {
+    completing.value = false
+  }
+}
+</script>
