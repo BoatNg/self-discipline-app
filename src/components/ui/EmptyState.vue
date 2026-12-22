@@ -1,14 +1,14 @@
 <template>
-  <div class="flex flex-col items-center px-5 py-10 text-center">
+  <div class="flex flex-col items-center px-5 py-8 text-center">
     <img
       :src="artSrc"
       alt=""
       aria-hidden="true"
       draggable="false"
-      class="pointer-events-none h-[172px] w-full max-w-[280px] select-none object-contain"
+      class="pointer-events-none h-[112px] w-full max-w-[190px] select-none object-contain"
     />
 
-    <p class="mt-4 text-[17px] font-semibold text-calm-900">{{ title }}</p>
+    <p class="mt-3.5 text-[17px] font-semibold text-calm-900">{{ title }}</p>
     <p v-if="hint" class="mt-1.5 max-w-[16em] text-[14px] leading-relaxed text-calm-500">
       {{ hint }}
     </p>
