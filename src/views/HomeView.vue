@@ -2,7 +2,7 @@
   <div>
     <WaveHero :peaks="todayPeaks">
       <p class="text-[14px] text-primary-200">{{ dateLabel }}</p>
-      <h1 class="mt-6 text-[36px] font-semibold leading-tight">冲动来了</h1>
+      <h1 class="mt-6 text-[36px] font-semibold leading-tight">一念之间</h1>
       <p class="mt-1 text-[14px] text-primary-200">{{ summaryLine }}</p>
       <button type="button" class="pause-btn" @click="startIntervention()">先停 60 秒</button>
     </WaveHero>
