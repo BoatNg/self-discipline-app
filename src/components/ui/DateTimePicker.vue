@@ -153,88 +153,46 @@
             </div>
           </div>
 
-          <!-- 时间 -->
-          <div class="mt-4">
-            <div class="flex items-center justify-between">
-              <p class="text-[14px] font-medium text-calm-700">时间</p>
-              <div class="flex gap-1.5">
-                <button
-                  v-for="hour in quickHours"
-                  :key="hour"
-                  type="button"
-                  class="min-h-[36px] rounded-full px-2.5 text-[13px] font-medium tabular-nums transition-colors"
-                  :class="
-                    draftHour === hour && draftMinute === 0
-                      ? 'bg-primary-600 text-white'
-                      : 'bg-calm-50 text-calm-500 hover:bg-primary-50 hover:text-primary-700'
-                  "
-                  @click="setTime(hour, 0)"
-                >
-                  {{ pad(hour) }}:00
-                </button>
-              </div>
+          <!-- 时间：中间高亮的一行就是选中的时刻 -->
+          <div v-if="!dateOnly" class="mt-4">
+            <div class="relative flex items-center">
+              <div
+                class="pointer-events-none absolute inset-x-0 top-1/2 h-11 -translate-y-1/2 rounded-xl bg-primary-50"
+                aria-hidden="true"
+              ></div>
+              <WheelColumn
+                id="dtp-hour"
+                label="小时"
+                :model-value="draftHour"
+                :options="hours"
+                @update:model-value="setTime($event, draftMinute)"
+              />
+              <span class="relative text-[22px] font-semibold text-calm-900" aria-hidden="true">
+                :
+              </span>
+              <WheelColumn
+                id="dtp-minute"
+                label="分钟"
+                :model-value="draftMinute"
+                :options="minuteOptions"
+                @update:model-value="setTime(draftHour, $event)"
+              />
             </div>
-
-            <div class="mt-2.5 flex items-center gap-2">
-              <label class="relative flex-1">
-                <span class="sr-only">小时</span>
-                <select
-                  id="dtp-hour"
-                  :value="draftHour"
-                  class="field-input appearance-none py-2.5 pr-9 text-center text-[15px] font-semibold tabular-nums"
-                  aria-label="小时"
-                  @change="onHourChange"
-                >
-                  <option v-for="hour in hours" :key="hour" :value="hour">
-                    {{ pad(hour) }}
-                  </option>
-                </select>
-                <svg
-                  class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-calm-400"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </label>
-              <span class="pb-0.5 text-[18px] font-semibold text-calm-300" aria-hidden="true"
-                >:</span
+            <div class="mt-2 grid grid-cols-5 gap-1.5">
+              <button
+                v-for="hour in quickHours"
+                :key="hour"
+                type="button"
+                class="min-h-[40px] rounded-full text-[14px] tabular-nums transition-colors duration-200"
+                :class="
+                  draftHour === hour && draftMinute === 0
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-calm-100 text-calm-800'
+                "
+                @click="setTime(hour, 0)"
               >
-              <label class="relative flex-1">
-                <span class="sr-only">分钟</span>
-                <select
-                  id="dtp-minute"
-                  :value="draftMinute"
-                  class="field-input appearance-none py-2.5 pr-9 text-center text-[15px] font-semibold tabular-nums"
-                  aria-label="分钟"
-                  @change="onMinuteChange"
-                >
-                  <option v-for="minute in minuteOptions" :key="minute" :value="minute">
-                    {{ pad(minute) }}
-                  </option>
-                </select>
-                <svg
-                  class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-calm-400"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </label>
+                {{ pad(hour) }}:00
+              </button>
             </div>
           </div>
 
@@ -254,6 +212,7 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
+import WheelColumn from '@/components/ui/WheelColumn.vue'
 import {
   addDays,
   dateKeyOf,
@@ -276,8 +235,10 @@ const props = withDefaults(
     id?: string
     ariaLabel?: string
     disabled?: boolean
+    /** 只选日期：隐藏时刻，结果取当天 0 点 */
+    dateOnly?: boolean
   }>(),
-  { ariaLabel: '选择日期时间', disabled: false }
+  { ariaLabel: '选择日期时间', disabled: false, dateOnly: false }
 )
 
 const emit = defineEmits<{ (e: 'update:modelValue', value: number): void }>()
@@ -315,14 +276,14 @@ function relativeDayLabel(ts: number): string {
   if (key === dateKeyOf(addDays(todayStart, 1))) return '明天'
   if (key === dateKeyOf(addDays(todayStart, -1))) return '昨天'
   const d = new Date(ts)
-  const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}/`
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}年`
   return `${year}${d.getMonth() + 1}月${d.getDate()}日`
 }
 
 function formatMoment(ts: number): string {
   const relative = relativeDayLabel(ts)
   const weekday = /天$/.test(relative) ? '' : ` ${WEEKDAY_LABELS[new Date(ts).getDay()]}`
-  return `${relative}${weekday} ${formatClock(ts)}`
+  return props.dateOnly ? `${relative}${weekday}` : `${relative}${weekday} ${formatClock(ts)}`
 }
 
 const draftHour = computed(() => new Date(draft.value).getHours())
@@ -405,14 +366,6 @@ function setTime(hour: number, minute: number) {
   draft.value = next.getTime()
 }
 
-function onHourChange(event: Event) {
-  setTime(Number((event.target as HTMLSelectElement).value), draftMinute.value)
-}
-
-function onMinuteChange(event: Event) {
-  setTime(draftHour.value, Number((event.target as HTMLSelectElement).value))
-}
-
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && open.value) {
     event.stopPropagation()
@@ -421,6 +374,8 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function openPanel() {
+  // 先收起输入法，避免键盘盖住时间面板
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
   if (props.disabled) return
   draft.value = safeTs(props.modelValue)
   syncViewToDraft()
@@ -434,7 +389,7 @@ function closePanel() {
 }
 
 function confirm() {
-  emit('update:modelValue', draft.value)
+  emit('update:modelValue', props.dateOnly ? startOfDay(draft.value) : draft.value)
   closePanel()
 }
 

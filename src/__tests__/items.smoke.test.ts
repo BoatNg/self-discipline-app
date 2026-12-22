@@ -178,15 +178,16 @@ const pickDateTime = async (triggerSelector: string, targetTs: number, inBody = 
   await nextTick()
   await flushPromises()
 
-  const setSelect = async (selector: string, value: number) => {
-    const select = document.body.querySelector(selector) as HTMLSelectElement | null
-    if (!select) throw new Error(`找不到时间下拉框 ${selector}`)
-    select.value = String(value)
-    select.dispatchEvent(new Event('change', { bubbles: true }))
+  const pickOption = async (selector: string, value: number) => {
+    const option = document.body.querySelector<HTMLButtonElement>(
+      `${selector} [data-value="${value}"]`
+    )
+    if (!option) throw new Error(`时间滚轮 ${selector} 里找不到 ${value}`)
+    option.click()
     await nextTick()
   }
-  await setSelect('#dtp-hour', target.getHours())
-  await setSelect('#dtp-minute', target.getMinutes())
+  await pickOption('#dtp-hour', target.getHours())
+  await pickOption('#dtp-minute', target.getMinutes())
 
   const confirm = Array.from(
     document.body.querySelectorAll('[role="dialog"][aria-label="选择日期时间"] button')

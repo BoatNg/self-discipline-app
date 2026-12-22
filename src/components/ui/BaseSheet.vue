@@ -1,6 +1,8 @@
 <template>
   <Teleport to="body">
-    <div class="sheet-mask" @click.self="closable && $emit('close')">
+    <div class="sheet-mask"></div>
+    <!-- 只占键盘上方的可见区域，面板不会被输入法挡住 -->
+    <div class="sheet-area" @click.self="closable && $emit('close')">
       <section role="dialog" aria-modal="true" :aria-label="label" class="sheet-panel">
         <div v-if="title || closable" class="mb-4 flex items-start justify-between gap-3">
           <h2 class="min-w-0 break-words pt-2 text-[20px] font-semibold leading-snug text-calm-900">
@@ -44,14 +46,20 @@ defineEmits<{ close: [] }>()
 
 <style scoped>
 .sheet-mask {
-  @apply fixed inset-0 z-50 flex items-end justify-center bg-calm-900/50;
+  @apply fixed inset-0 z-50 bg-calm-900/50;
   animation: mask-in 0.18s ease both;
 }
 
+.sheet-area {
+  @apply fixed inset-x-0 z-50 flex items-end justify-center;
+  top: var(--vv-top, 0px);
+  height: var(--vv-height, 100dvh);
+}
+
 .sheet-panel {
-  @apply w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white px-5 pt-3 text-calm-900;
-  max-height: 88dvh;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  @apply w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-2xl bg-white px-5 pt-3 text-calm-900;
+  max-height: 92%;
+  padding-bottom: var(--sheet-padding, calc(env(safe-area-inset-bottom, 0px) + 20px));
   animation: sheet-up 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 

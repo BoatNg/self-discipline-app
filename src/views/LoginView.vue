@@ -252,7 +252,9 @@ onUnmounted(() => {
 <style scoped>
 /* 铺满视口并自行滚动，不受 App 主容器的宽度和内边距限制 */
 .login-screen {
-  @apply fixed inset-0 z-0 flex flex-col overflow-y-auto bg-calm-50;
+  @apply fixed inset-x-0 z-0 flex flex-col overflow-y-auto bg-calm-50;
+  top: var(--vv-top, 0px);
+  height: var(--vv-height, 100dvh);
 }
 
 .login-hero {

@@ -17,11 +17,10 @@ const baseAt = (hour: number, minute = 0) => {
 const panel = () =>
   document.body.querySelector('[role="dialog"][aria-label="选择日期时间"]') as HTMLElement | null
 
-const setSelect = (selector: string, value: number) => {
-  const el = document.body.querySelector(selector) as HTMLSelectElement | null
-  if (!el) throw new Error(`找不到下拉框 ${selector}`)
-  el.value = String(value)
-  el.dispatchEvent(new Event('change', { bubbles: true }))
+const pickOption = (selector: string, value: number) => {
+  const el = document.body.querySelector(`${selector} [data-value="${value}"]`)
+  if (!el) throw new Error(`滚轮 ${selector} 里找不到 ${value}`)
+  ;(el as HTMLButtonElement).click()
 }
 
 const mountPicker = async (modelValue = baseAt(10)) => {
@@ -84,9 +83,9 @@ describe('DateTimePicker 自定义日期时间选择器', () => {
     expect(cell.getAttribute('aria-pressed')).toBe('true')
 
     // 选 18:45
-    setSelect('#dtp-hour', 18)
+    pickOption('#dtp-hour', 18)
     await nextTick()
-    setSelect('#dtp-minute', 45)
+    pickOption('#dtp-minute', 45)
     await nextTick()
     expect(panel()!.textContent).toContain('18:45')
 
@@ -153,13 +152,51 @@ describe('DateTimePicker 自定义日期时间选择器', () => {
 
     await wrapper!.find('#dtp-trigger').trigger('click')
     const minutes = Array.from(
-      (document.body.querySelector('#dtp-minute') as HTMLSelectElement).options
-    ).map((o) => Number(o.value))
+      document.body.querySelectorAll<HTMLElement>('#dtp-minute [role="option"]')
+    ).map((o) => Number(o.dataset.value))
     expect(minutes).toContain(7)
     expect(minutes).toContain(55)
 
     await wrapper!.setProps({ modelValue: baseAt(21, 0) })
     await nextTick()
     expect(wrapper!.find('#dtp-trigger').text()).toContain('今天 21:00')
+  })
+
+  it('滑动滚轮停下后选中中间一项；方向键逐项移动', async () => {
+    vi.useFakeTimers()
+    try {
+      await mountPicker(baseAt(10, 0))
+      await wrapper!.find('#dtp-trigger').trigger('click')
+      const wheel = document.body.querySelector('#dtp-hour') as HTMLElement
+      expect(wheel.scrollTop).toBe(440)
+
+      wheel.scrollTop = 44 * 15 + 10
+      wheel.dispatchEvent(new Event('scroll'))
+      vi.advanceTimersByTime(100)
+      await nextTick()
+      expect(panel()!.textContent).toContain('今天 15:00')
+
+      wheel.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+      await nextTick()
+      expect(panel()!.textContent).toContain('今天 16:00')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('只选日期时不显示时刻，结果取当天 0 点', async () => {
+    wrapper = mount(DateTimePicker, {
+      props: { modelValue: baseAt(10, 30), id: 'dtp-trigger', dateOnly: true },
+      attachTo: document.body
+    })
+    expect(wrapper.find('#dtp-trigger').text()).toBe('今天')
+    await wrapper.find('#dtp-trigger').trigger('click')
+    expect(document.body.querySelector('#dtp-hour')).toBeNull()
+    const confirm = Array.from(panel()!.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '确定'
+    ) as HTMLButtonElement
+    confirm.click()
+    await nextTick()
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([baseAt(0)])
   })
 })

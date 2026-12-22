@@ -288,27 +288,4 @@ const handleToggleTask = async (task: Task) => {
 .setting-row {
   @apply flex min-h-[56px] items-center justify-between gap-4 text-[16px] text-calm-900;
 }
-
-/* 开关：可见 48×28，热区 44px 高 */
-.switch {
-  @apply relative h-7 w-12 shrink-0 rounded-full bg-calm-300 transition-colors duration-200;
-}
-
-.switch::before {
-  content: '';
-  @apply absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white transition-transform duration-200;
-}
-
-.switch::after {
-  content: '';
-  @apply absolute -inset-y-2 inset-x-0;
-}
-
-.switch[aria-checked='true'] {
-  @apply bg-primary-600;
-}
-
-.switch[aria-checked='true']::before {
-  transform: translateX(20px);
-}
 </style>

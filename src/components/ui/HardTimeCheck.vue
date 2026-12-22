@@ -4,13 +4,7 @@
       硬性时间
       <span class="ml-1 text-[13px] text-calm-500">会议、预约、截止日</span>
     </span>
-    <input
-      :id="id"
-      v-model="model"
-      type="checkbox"
-      class="h-5 w-5 shrink-0 accent-primary-600"
-      :disabled="disabled"
-    />
+    <input :id="id" v-model="model" type="checkbox" class="switch" :disabled="disabled" />
   </label>
 </template>
 

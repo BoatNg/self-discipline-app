@@ -30,18 +30,28 @@
         :disabled="saving"
       />
 
-      <select
-        id="edit-project"
-        v-model="form.projectId"
+      <div
+        v-if="projectOptions.length > 0"
+        class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5"
+        role="radiogroup"
         aria-label="归属项目"
-        class="field-input"
-        :disabled="saving"
       >
-        <option value="">不属于项目</option>
-        <option v-for="project in projectOptions" :key="project.id" :value="project.id">
-          {{ project.title }}
-        </option>
-      </select>
+        <button
+          v-for="option in projectChoices"
+          :key="option.id"
+          type="button"
+          role="radio"
+          :aria-checked="form.projectId === option.id"
+          class="min-h-[44px] max-w-[220px] shrink-0 truncate rounded-full px-4 text-[15px] transition-colors duration-200"
+          :class="
+            form.projectId === option.id ? 'bg-primary-600 text-white' : 'bg-calm-100 text-calm-800'
+          "
+          :disabled="saving"
+          @click="form.projectId = option.id"
+        >
+          {{ option.title }}
+        </button>
+      </div>
 
       <HardTimeCheck
         v-if="item.status === 'actionable'"
@@ -90,6 +100,11 @@ const projectOptions = computed<Project[]>(() => {
     (project) => !project.archived || (currentId !== null && project.id === currentId)
   )
 })
+
+const projectChoices = computed(() => [
+  { id: '', title: '不属于项目' },
+  ...projectOptions.value.map(({ id, title }) => ({ id, title }))
+])
 
 watch(
   () => props.itemId,

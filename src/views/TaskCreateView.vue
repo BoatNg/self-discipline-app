@@ -36,14 +36,16 @@
     </div>
 
     <div>
-      <div class="grid grid-cols-2 gap-3">
-        <div class="min-w-0">
-          <label for="start-date" class="field-label">开始</label>
-          <input id="start-date" v-model="form.startDate" type="date" class="field-input !px-3" />
-        </div>
-        <div class="min-w-0">
-          <label for="end-date" class="field-label">结束</label>
-          <input id="end-date" v-model="form.endDate" type="date" class="field-input !px-3" />
+      <div class="space-y-3">
+        <div v-for="field in DATE_FIELDS" :key="field.key" class="flex items-center gap-4">
+          <span class="shrink-0 text-[14px] font-medium text-calm-700">{{ field.label }}</span>
+          <DateTimePicker
+            :id="field.id"
+            v-model="form[field.key]"
+            date-only
+            class="min-w-0 flex-1"
+            :aria-label="`${field.label}日期`"
+          />
         </div>
       </div>
       <p class="mt-2 text-[14px] tabular-nums text-calm-500">
@@ -64,67 +66,42 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import type { TaskType } from '@/types'
+import DateTimePicker from '@/components/ui/DateTimePicker.vue'
+import { DAY_MS, startOfDay } from '@/utils/scheduleGroups'
 
 const router = useRouter()
 const store = useUrgeStore()
 
-// 表单数据
+const DATE_FIELDS = [
+  { key: 'startDate', id: 'start-date', label: '开始' },
+  { key: 'endDate', id: 'end-date', label: '结束' }
+] as const
+
+// 默认从今天开始，为期一个月
+const oneMonthLater = new Date()
+oneMonthLater.setMonth(oneMonthLater.getMonth() + 1)
+
 const form = ref({
   name: '',
   type: 'DO_WANT' as TaskType,
-  startDate: '',
-  endDate: ''
+  startDate: startOfDay(Date.now()),
+  endDate: startOfDay(oneMonthLater.getTime())
 })
 
 const isCreating = ref(false)
 const errorMessage = ref('')
 
-// 计算总天数
+// 起止日期都算在内，例如 12-07 到 12-14 是 8 天；结束早于开始时为 0
 const totalDays = computed(() => {
-  if (!form.value.startDate || !form.value.endDate) return 0
-
-  const start = new Date(form.value.startDate).getTime()
-  const end = new Date(form.value.endDate).getTime()
-
-  if (end < start) return 0
-
-  // 起止日期都算在内，例如 12-07 到 12-14 是 8 天
-  return Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1
+  const { startDate, endDate } = form.value
+  return endDate < startDate ? 0 : Math.round((endDate - startDate) / DAY_MS) + 1
 })
 
-// 表单验证
-const isFormValid = computed(() => {
-  return (
-    form.value.name.trim() !== '' &&
-    form.value.startDate !== '' &&
-    form.value.endDate !== '' &&
-    totalDays.value > 0
-  )
-})
-
-// 初始化日期
-onMounted(() => {
-  const today = new Date()
-  const nextMonth = new Date(today)
-  nextMonth.setMonth(nextMonth.getMonth() + 1)
-
-  // 设置默认开始日期为今天
-  form.value.startDate = formatDateForInput(today)
-  // 设置默认结束日期为一个月后
-  form.value.endDate = formatDateForInput(nextMonth)
-})
-
-// 格式化日期为YYYY-MM-DD
-const formatDateForInput = (date: Date): string => {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
+const isFormValid = computed(() => form.value.name.trim() !== '' && totalDays.value > 0)
 
 // 创建任务
 const createTask = async () => {
@@ -134,24 +111,11 @@ const createTask = async () => {
   isCreating.value = true
 
   try {
-    // 验证日期
-    const startDateObj = new Date(form.value.startDate)
-    const endDateObj = new Date(form.value.endDate)
-    startDateObj.setHours(0, 0, 0, 0)
-    endDateObj.setHours(0, 0, 0, 0)
-    const startTimestamp = startDateObj.getTime()
-    const endTimestamp = endDateObj.getTime()
-
-    if (endTimestamp < startTimestamp) {
-      throw new Error('结束日期不能早于开始日期')
-    }
-
-    // 创建任务
     await store.addTask(
       form.value.name.trim(),
       form.value.type,
-      startTimestamp,
-      endTimestamp,
+      form.value.startDate,
+      form.value.endDate,
       'DAILY', // 默认频率为每日
       undefined // 自定义天数
     )

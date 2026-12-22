@@ -43,6 +43,11 @@
     }
   }
 
+  /* 键盘弹起时，底部面板不再需要让出安全区 */
+  .keyboard-open {
+    --sheet-padding: 12px;
+  }
+
   #app {
     @apply min-h-screen;
   }
@@ -265,6 +270,14 @@
            text-calm-900;
   }
 
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* 纯文字按钮 */
   .btn-text {
     @apply inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary-700
@@ -283,10 +296,59 @@
     @apply absolute -inset-2.5;
   }
 
+  /* 开关：可见 48×28，热区 44px 高；button[role=switch] 与 checkbox 通用 */
+  .switch {
+    @apply relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-calm-300
+           transition-colors duration-200 disabled:opacity-45;
+  }
+
+  .switch::before {
+    content: '';
+    @apply absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white transition-transform
+           duration-200;
+  }
+
+  .switch::after {
+    content: '';
+    @apply absolute -inset-y-2 inset-x-0;
+  }
+
+  .switch:checked,
+  .switch[aria-checked='true'] {
+    @apply bg-primary-600;
+  }
+
+  .switch:checked::before,
+  .switch[aria-checked='true']::before {
+    transform: translateX(20px);
+  }
+
+  /* 提示条：从顶部滑入 */
+  .toast-stack {
+    @apply pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex max-w-2xl flex-col gap-2
+           px-4;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
+  }
+
+  .toast-enter-active,
+  .toast-leave-active {
+    transition:
+      transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1),
+      opacity 0.2s ease;
+  }
+
+  .toast-enter-from,
+  .toast-leave-to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+
   /* 干预流程：全屏深绿，隔开其他一切 */
   .focus-screen {
-    @apply fixed inset-0 z-10 flex flex-col overflow-y-auto overflow-x-hidden bg-primary-800 px-5
+    @apply fixed inset-x-0 z-10 flex flex-col overflow-y-auto overflow-x-hidden bg-primary-800 px-5
            text-white;
+    top: var(--vv-top, 0px);
+    height: var(--vv-height, 100dvh);
     padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
   }
