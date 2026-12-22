@@ -31,7 +31,6 @@ const project = (overrides: Partial<Project> = {}): Project => ({
   id: 'p1',
   title: '换房',
   outcome: '拿证',
-  nextActionId: null,
   stalledSince: null,
   createdAt: NOW - 5000,
   completedAt: null,

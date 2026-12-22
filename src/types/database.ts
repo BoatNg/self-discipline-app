@@ -100,7 +100,6 @@ export interface ProjectRow {
   owner_id: string
   title: string
   outcome: string
-  next_action_id: string | null
   stalled_since: number | null
   created_at: number
   completed_at: number | null
@@ -112,7 +111,6 @@ export interface ProjectInsert {
   owner_id?: string
   title: string
   outcome: string
-  next_action_id?: string | null
   stalled_since?: number | null
   created_at: number
   completed_at?: number | null

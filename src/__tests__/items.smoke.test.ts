@@ -230,7 +230,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('事项冒烟：捕获浮层 → 收件箱向导 → 日程一屏可读', () => {
+describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读', () => {
   it('连续捕获进收件箱，逐条处理后按日期落进日程', async () => {
     await mountAppSignedIn('/items')
     await waitText('日程')
@@ -271,38 +271,39 @@ describe('事项冒烟：捕获浮层 → 收件箱向导 → 日程一屏可读
     await waitText('收件箱 2 条待处理')
     expect(wrapper!.find('nav').text()).toContain('2')
 
-    // 2. 进入收件箱向导：第一条「定个时间」
+    // 2. 进入收件箱列表页：整页列出待处理条目，行内直接安排
     const inboxLink = wrapper!.findAll('a').find((a) => a.text().includes('收件箱 2 条待处理'))
     expect(inboxLink).toBeTruthy()
     await inboxLink!.trigger('click')
     await waitPath('/items/inbox')
-    await waitText('还剩 2 条')
+    await waitText('逐条安排去处')
     await waitText('买猫粮')
+    await waitText('约牙医')
 
-    await findButton(/^需要$/).trigger('click')
-    await waitText('需要多个行动才能完成吗？')
-    await findButton('否，单个行动').trigger('click')
-    await waitText('这一步怎么安排？')
-    await findButton('定个时间').trigger('click')
+    const rowOf = (content: string) =>
+      wrapper!.findAll('li').find((li) => li.text().includes(content))!
+
+    // 买猫粮：行内「定时间」展开面板 → 加入日程
+    await rowOf('买猫粮').findAll('button').find((b) => b.text().trim() === '定时间')!.trigger('click')
     await waitText('什么时候做？')
-
     const plannedAt = tomorrowAt(10, 0)
     await pickDateTime('#inbox-schedule-time', plannedAt)
     await findButton('加入日程').trigger('click')
 
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.content === '买猫粮')).toMatchObject({
+        status: 'actionable',
+        scheduled_at: plannedAt,
+        is_hard_time: false
+      })
+    }, WAIT)
+    await vi.waitFor(() => {
+      expect(wrapper!.text()).not.toContain('买猫粮')
+    }, WAIT)
     await waitText('约牙医')
-    await waitText('还剩 1 条')
-    const scheduledRow = db.rows('items').find((r) => r.content === '买猫粮')!
-    expect(scheduledRow).toMatchObject({
-      status: 'actionable',
-      scheduled_at: plannedAt,
-      is_hard_time: false
-    })
 
-    // 3. 第二条「委派出去」
-    await findButton(/^需要$/).trigger('click')
-    await findButton('否，单个行动').trigger('click')
-    await findButton('委派出去').trigger('click')
+    // 3. 约牙医：行内「委派」展开面板 → 记下跟进
+    await rowOf('约牙医').findAll('button').find((b) => b.text().trim() === '委派')!.trigger('click')
     await waitText('交给谁，什么时候跟进？')
     const followUpAt = tomorrowAt(15, 0)
     await wrapper!.find('#inbox-waiting-for').setValue('张三')
@@ -333,7 +334,7 @@ describe('事项冒烟：捕获浮层 → 收件箱向导 → 日程一屏可读
     expect(wrapper!.find('nav').text()).not.toContain('2')
   })
 
-  it('收件箱其余分支：两分钟内做完 / 删除 / 以后再说 / 先跳过', async () => {
+  it('收件箱列表其余操作：勾选完成 / 删除 / 以后再说 / 变成项目', async () => {
     db.seed('items', [
       {
         id: 'a',
@@ -390,42 +391,77 @@ describe('事项冒烟：捕获浮层 → 收件箱向导 → 日程一屏可读
     ])
 
     await mountAppSignedIn('/items/inbox')
+    await waitText('逐条安排去处')
     await waitText('回一条消息')
 
-    // a：两分钟内做完
-    await findButton(/^需要$/).trigger('click')
-    await findButton('否，单个行动').trigger('click')
-    await findButton('两分钟内做完').trigger('click')
-    await waitText('过期的传单')
-    expect(db.rows('items').find((r) => r.id === 'a')).toMatchObject({ status: 'done' })
+    const rowOf = (content: string) =>
+      wrapper!.findAll('li').find((li) => li.text().includes(content))!
 
-    // b：不需要 → 删除
-    await findButton(/^不需要$/).trigger('click')
-    await waitText('那它怎么处理？')
-    await findButton(/^删除$/).trigger('click')
-    await waitText('学潜水')
-    expect(db.rows('items').find((r) => r.id === 'b')).toMatchObject({ status: 'dropped' })
+    // a：左侧勾选 = 两分钟内做完
+    await wrapper!.find('button[aria-label="完成：回一条消息"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.id === 'a')).toMatchObject({ status: 'done' })
+    }, WAIT)
+    await vi.waitFor(() => {
+      expect(wrapper!.text()).not.toContain('回一条消息')
+    }, WAIT)
+    await flushPromises()
 
-    // c：不急 → 以后再说
-    await findButton(/^需要$/).trigger('click')
-    await findButton('否，单个行动').trigger('click')
-    await findButton('不急，以后再说').trigger('click')
+    // b：行内删除
+    await rowOf('过期的传单')
+      .findAll('button')
+      .find((b) => b.text().trim() === '删除')!
+      .trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.id === 'b')).toMatchObject({ status: 'dropped' })
+    }, WAIT)
+    await vi.waitFor(() => {
+      expect(wrapper!.text()).not.toContain('过期的传单')
+    }, WAIT)
+    await flushPromises()
+
+    // c：行内以后再说
+    await rowOf('学潜水')
+      .findAll('button')
+      .find((b) => b.text().trim() === '以后再说')!
+      .trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.id === 'c')).toMatchObject({
+        status: 'someday',
+        project_id: null
+      })
+    }, WAIT)
     await waitText('周末再想')
-    expect(db.rows('items').find((r) => r.id === 'c')).toMatchObject({
-      status: 'someday',
-      project_id: null
-    })
+    await flushPromises()
+    await nextTick()
 
-    // d：先跳过 → 继续处理
-    await findButton('先跳过').trigger('click')
-    await waitText('剩下的 1 条先跳过了')
-    await findButton('继续处理').trigger('click')
-    await waitText('周末再想')
-    await findButton(/^需要$/).trigger('click')
-    await findButton('否，单个行动').trigger('click')
-    await findButton('两分钟内做完').trigger('click')
+    // d：变成项目 → 预填内容 → 创建后回到收件箱并清空
+    await rowOf('周末再想')
+      .findAll('button')
+      .find((b) => b.text().trim() === '变成项目')!
+      .trigger('click')
+    await waitPath('/items/project/create')
+    await waitText('做到什么算完？')
+    expect((wrapper!.find('#project-title').element as HTMLInputElement).value).toBe('周末再想')
+    expect((wrapper!.find('#project-next-content').element as HTMLInputElement).value).toBe(
+      '周末再想'
+    )
+    await wrapper!.find('#project-outcome').setValue('想清楚要不要换工作')
+    await pickDateTime('#project-next-time', tomorrowAt(18, 0))
+    await wrapper!.find('form').trigger('submit')
+    await waitPath('/items/inbox')
     await waitText('收件箱清空了')
-    expect(db.rows('items').find((r) => r.id === 'd')).toMatchObject({ status: 'done' })
+
+    const converted = db.rows('items').find((r) => r.id === 'd')!
+    expect(converted).toMatchObject({
+      status: 'actionable',
+      content: '周末再想',
+      scheduled_at: tomorrowAt(18, 0)
+    })
+    expect(converted.project_id).toBeTruthy()
+    expect(db.rows('projects').find((r) => r.id === converted.project_id)).toMatchObject({
+      outcome: '想清楚要不要换工作'
+    })
     expect(useItemStore().inboxCount).toBe(0)
   })
 })
@@ -463,9 +499,9 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
       archived: false,
       stalled_since: null
     })
+    expect(projectRow).not.toHaveProperty('next_action_id')
     expect(itemRows).toHaveLength(1)
     expect(itemRows[0]).toMatchObject({
-      id: projectRow.next_action_id,
       status: 'actionable',
       project_id: projectRow.id,
       content: '约中介看房',
@@ -481,8 +517,33 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
     await waitText('拿到房产证 + 公积金贷款提交')
     await waitText('约中介看房')
 
-    // 完成 #next → 立即弹出不可关闭的追问
+    // 先追加第二条下一步：项目支持多个下一步事项
+    await findButton('添加下一步').trigger('click')
+    await wrapper!.find('#detail-next-content').setValue('拍户主照片')
+    const secondAt = tomorrowAt(11, 0)
+    await pickDateTime('#detail-next-time', secondAt)
+    await findButton('保存下一步').trigger('click')
+    await waitText('拍户主照片')
+    expect(wrapper!.text()).toContain('约中介看房')
+    const secondRow = db.rows('items').find((r) => r.content === '拍户主照片')!
+    expect(secondRow).toMatchObject({
+      status: 'actionable',
+      project_id: projectRow.id,
+      scheduled_at: secondAt
+    })
+
+    // 完成其中一条：项目还有下一步，不弹追问
     await wrapper!.find('button[aria-label="完成：约中介看房"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.content === '约中介看房')!.status).toBe('done')
+    }, WAIT)
+    expect(document.querySelector('[role="dialog"][aria-label="项目下一个动作"]')).toBeNull()
+    await waitText('拍户主照片')
+    await flushPromises()
+    await nextTick()
+
+    // 完成最后一条下一步 → 立即弹出不可关闭的追问
+    await wrapper!.find('button[aria-label="完成：拍户主照片"]').trigger('click')
     await waitPresent('[role="dialog"][aria-label="项目下一个动作"]')
     await waitBodyText('「换房」的下一个动作是什么？')
     expect(document.body.textContent).toContain('项目已完成')
@@ -505,7 +566,6 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
 
     const updatedProject = db.rows('projects')[0]
     const newItem = db.rows('items').find((r) => r.content === '准备贷款资料')!
-    expect(updatedProject.next_action_id).toBe(newItem.id)
     expect(updatedProject.stalled_since ?? null).toBeNull()
     expect(newItem).toMatchObject({
       status: 'actionable',
@@ -513,6 +573,9 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
       scheduled_at: nextAt
     })
     expect(db.rows('items').find((r) => r.content === '约中介看房')).toMatchObject({
+      status: 'done'
+    })
+    expect(db.rows('items').find((r) => r.content === '拍户主照片')).toMatchObject({
       status: 'done'
     })
 
@@ -525,12 +588,12 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
 
     const completed = db.rows('projects')[0]
     expect(completed.archived).toBe(true)
-    expect(completed.next_action_id).toBeNull()
     expect(completed.stalled_since).toBeNull()
     expect(typeof completed.completed_at).toBe('number')
-    // 两条已完成动作保留为历史
+    // 三条已完成动作保留为历史
     expect(wrapper!.text()).toContain('已完成')
     expect(wrapper!.text()).toContain('约中介看房')
+    expect(wrapper!.text()).toContain('拍户主照片')
     expect(wrapper!.text()).toContain('准备贷款资料')
 
     // 返回项目页：归档折叠
@@ -554,7 +617,6 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     owner_id: 'user-1',
     title,
     outcome: `${title}的完成样子`,
-    next_action_id: null,
     stalled_since: null,
     created_at: Date.now() - 10 * DAY,
     completed_at: null,
@@ -583,7 +645,6 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
       seedProject('p-old', '老项目', { stalled_since: Date.now() - 8 * DAY - 5000 }),
       seedProject('p-new', '新项目', { stalled_since: Date.now() - 2 * DAY }),
       seedProject('p-active', '进行项目', {
-        next_action_id: 'i-wait',
         stalled_since: null
       })
     ])
@@ -653,7 +714,6 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     await waitGone('[role="dialog"][aria-label="项目下一个动作"]')
 
     const stalledActive = db.rows('projects').find((r) => r.id === 'p-active')!
-    expect(stalledActive.next_action_id).toBeNull()
     expect(typeof stalledActive.stalled_since).toBe('number')
     expect(useItemStore().pendingFollowUpProjects).toHaveLength(0)
 
@@ -674,9 +734,8 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     await waitText('列材料清单')
 
     const pNew = db.rows('projects').find((r) => r.id === 'p-new')!
-    expect(pNew.next_action_id).toBeTruthy()
     expect(pNew.stalled_since ?? null).toBeNull()
-    expect(db.rows('items').find((r) => r.id === pNew.next_action_id)).toMatchObject({
+    expect(db.rows('items').find((r) => r.content === '列材料清单')).toMatchObject({
       content: '列材料清单',
       status: 'actionable',
       project_id: 'p-new',
@@ -721,8 +780,8 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
       scheduled_at: tomorrowAt(18, 0)
     })
     const swimProject = db.rows('projects').find((r) => r.title === '学游泳')!
-    expect(swimProject.next_action_id).toBe('i-someday-2')
     expect(swimItem.project_id).toBe(swimProject.id)
+    expect(swimProject).not.toHaveProperty('next_action_id')
 
     // 剩下的旧念头：定个时间进入日程
     await waitText('旧念头')
@@ -788,7 +847,6 @@ describe('日程编辑与设置清空（含事项域）', () => {
         owner_id: 'user-1',
         title: '换房',
         outcome: '拿证',
-        next_action_id: null,
         stalled_since: Date.now() - DAY,
         created_at: 1,
         completed_at: null,

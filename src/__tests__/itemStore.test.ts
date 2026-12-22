@@ -32,7 +32,6 @@ const projectRow = (overrides: Record<string, unknown> = {}) => ({
   owner_id: 'user-1',
   title: '换房',
   outcome: '拿到房产证 + 公积金贷款申请提交',
-  next_action_id: null,
   stalled_since: null,
   created_at: T - 1000,
   completed_at: null,
@@ -65,7 +64,7 @@ beforeEach(() => {
 
 describe('loadFromCloud 与 reset', () => {
   it('把 projects / items 行正确映射为业务对象', async () => {
-    db.seed('projects', projectRow({ id: 'p1', next_action_id: 'i1', stalled_since: 123 }))
+    db.seed('projects', projectRow({ id: 'p1', stalled_since: 123 }))
     db.seed('items', itemRow({ id: 'i1', project_id: 'p1', is_hard_time: true, completed_at: null }))
 
     const store = useItemStore()
@@ -78,7 +77,6 @@ describe('loadFromCloud 与 reset', () => {
       id: 'p1',
       title: '换房',
       outcome: '拿到房产证 + 公积金贷款申请提交',
-      nextActionId: 'i1',
       stalledSince: 123,
       createdAt: T - 1000,
       completedAt: null,
@@ -155,7 +153,7 @@ describe('捕获与收件箱', () => {
   })
 })
 
-describe('收件箱向导与以后再说', () => {
+describe('收件箱处理与以后再说', () => {
   const seedInbox = async (store: ReturnType<typeof useItemStore>) => {
     const a = await store.captureToInbox('两分钟内能做完的事')
     const b = await store.captureToInbox('需要定时间的事')
@@ -241,7 +239,7 @@ describe('收件箱向导与以后再说', () => {
   })
 })
 
-describe('创建项目（强制完成的样子 + #next）', () => {
+describe('创建项目（强制完成的样子 + 至少一条下一步）', () => {
   it('校验三个必填项，缺一不写库', async () => {
     const store = useItemStore()
     const nextAction = { content: '约中介看房', scheduledAt: T }
@@ -270,7 +268,7 @@ describe('创建项目（强制完成的样子 + #next）', () => {
     expect(db.rows('items')).toHaveLength(0)
   })
 
-  it('创建成功：项目 #next 指向新建的 actionable 条目，stalledSince 为空', async () => {
+  it('创建成功：生成项目与一条 actionable 下一步，stalledSince 为空', async () => {
     const store = useItemStore()
     const project = await store.createProject({
       title: '换房',
@@ -285,9 +283,11 @@ describe('创建项目（强制完成的样子 + #next）', () => {
       completedAt: null,
       archived: false
     })
-    expect(project.nextActionId).toBeTruthy()
+    expect(project).not.toHaveProperty('nextActionId')
 
-    const item = store.getItem(project.nextActionId!)!
+    const openItems = store.getProjectOpenItems(project.id)
+    expect(openItems).toHaveLength(1)
+    const item = openItems[0]
     expect(item).toMatchObject({
       content: '约中介看房',
       status: 'actionable',
@@ -299,10 +299,10 @@ describe('创建项目（强制完成的样子 + #next）', () => {
     expect(db.rows('projects')[0]).toMatchObject({
       owner_id: 'user-1',
       id: project.id,
-      next_action_id: item.id,
       stalled_since: null,
       archived: false
     })
+    expect(db.rows('projects')[0]).not.toHaveProperty('next_action_id')
     expect(db.rows('items')[0]).toMatchObject({
       owner_id: 'user-1',
       id: item.id,
@@ -312,9 +312,10 @@ describe('创建项目（强制完成的样子 + #next）', () => {
     })
     const projectInsert = db.calls.find((c) => c.table === 'projects' && c.op === 'insert')
     expect(projectInsert?.payload).not.toHaveProperty('owner_id')
+    expect(projectInsert?.payload).not.toHaveProperty('next_action_id')
   })
 
-  it('项目写库失败：回滚已插入的 #next 条目，内存保持为空', async () => {
+  it('项目写库失败：回滚已插入的下一步条目，内存保持为空', async () => {
     db.tableErrors.projects = { code: '42501', message: 'permission denied' }
     const store = useItemStore()
 
@@ -334,7 +335,7 @@ describe('创建项目（强制完成的样子 + #next）', () => {
 })
 
 describe('由条目变成项目（收件箱 / 以后再说）', () => {
-  it('收件箱条目转成项目 #next：内容与时间更新，不再留在收件箱', async () => {
+  it('收件箱条目转成项目第一步：内容与时间更新，不再留在收件箱', async () => {
     const store = useItemStore()
     const item = await store.captureToInbox('整理报销材料')
 
@@ -344,7 +345,7 @@ describe('由条目变成项目（收件箱 / 以后再说）', () => {
       nextAction: { content: '整理报销材料', scheduledAt: T }
     })
 
-    expect(project.nextActionId).toBe(item.id)
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([item.id])
     expect(store.getItem(item.id)).toMatchObject({
       content: '整理报销材料',
       status: 'actionable',
@@ -405,17 +406,156 @@ describe('由条目变成项目（收件箱 / 以后再说）', () => {
   })
 })
 
-describe('完成 #next 的追问（6.8）', () => {
+describe('项目可以有多个下一步事项', () => {
+  it('进行中的项目可以直接追加多条下一步，不打断也不清空其他条目', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '办房产证',
+      outcome: '拿到房产证',
+      nextAction: { content: '拿户口本照片', scheduledAt: T }
+    })
+
+    const second = await store.addNextAction(project.id, {
+      content: '拍户主照片',
+      scheduledAt: T + 3600_000,
+      isHardTime: true
+    })
+    const third = await store.addNextAction(project.id, {
+      content: '去不动产中心提交',
+      scheduledAt: T + 7200_000
+    })
+
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([
+      store.items.find((i) => i.content === '拿户口本照片')!.id,
+      second.id,
+      third.id
+    ])
+    expect(store.getProject(project.id)?.stalledSince).toBeNull()
+    expect(store.pendingFollowUpProjects).toHaveLength(0)
+    expect(db.rows('items').filter((r) => r.project_id === project.id)).toHaveLength(3)
+    expect(db.rows('items').find((r) => r.id === second.id)).toMatchObject({
+      status: 'actionable',
+      content: '拍户主照片',
+      project_id: project.id,
+      scheduled_at: T + 3600_000,
+      is_hard_time: true
+    })
+  })
+
+  it('完成多条中的一条：不触发追问；完成最后一条才触发', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '办房产证',
+      outcome: '拿到房产证',
+      nextAction: { content: '拿户口本照片', scheduledAt: T }
+    })
+    const second = await store.addNextAction(project.id, {
+      content: '拍户主照片',
+      scheduledAt: T + 3600_000
+    })
+    const first = store.getProjectOpenItems(project.id)[0]
+
+    const firstResult = await store.completeItem(first.id)
+    expect(firstResult).toEqual({ needsFollowUp: false, projectId: null })
+    expect(store.pendingFollowUpProjects).toHaveLength(0)
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([second.id])
+
+    const lastResult = await store.completeItem(second.id)
+    expect(lastResult).toEqual({ needsFollowUp: true, projectId: project.id })
+    expect(store.pendingFollowUpProjects.map((p) => p.id)).toEqual([project.id])
+  })
+
+  it('添加下一步校验必填项，缺一不写库', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+
+    await expect(store.addNextAction(project.id, { content: ' ', scheduledAt: T })).rejects.toThrow(
+      '请填写下一个具体动作'
+    )
+    await expect(
+      store.addNextAction(project.id, { content: '准备资料', scheduledAt: null as never })
+    ).rejects.toThrow('请为下一个动作选择时间')
+    expect(store.getProjectOpenItems(project.id)).toHaveLength(1)
+    expect(db.rows('items')).toHaveLength(1)
+  })
+
+  it('给停滞项目添加下一步：清除 stalledSince 并落库', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+    await store.completeItem(store.getProjectOpenItems(project.id)[0].id)
+    await store.markProjectStalled(project.id)
+    expect(store.getProject(project.id)?.stalledSince).toBeTypeOf('number')
+
+    const item = await store.addNextAction(project.id, {
+      content: '先问清楚流程',
+      scheduledAt: T
+    })
+    expect(store.getProject(project.id)).toMatchObject({ stalledSince: null })
+    expect(db.rows('projects')[0]).toMatchObject({ stalled_since: null })
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([item.id])
+    expect(store.pendingFollowUpProjects).toHaveLength(0)
+  })
+
+  it('停滞项目追加下一步时清理停滞失败：回滚新条目，项目仍停滞', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+    await store.completeItem(store.getProjectOpenItems(project.id)[0].id)
+    await store.markProjectStalled(project.id)
+    const stalledSince = store.getProject(project.id)!.stalledSince
+
+    db.tableErrors.projects = { code: '42501', message: 'permission denied' }
+    await expect(
+      store.addNextAction(project.id, { content: '准备资料', scheduledAt: T })
+    ).rejects.toThrow('没有权限操作这条云端数据')
+
+    expect(store.getProject(project.id)?.stalledSince).toBe(stalledSince)
+    expect(db.rows('projects')[0].stalled_since).toBe(stalledSince)
+    expect(store.getProjectOpenItems(project.id)).toHaveLength(0)
+    expect(db.rows('items').filter((r) => r.project_id === project.id && r.status === 'actionable')).toHaveLength(0)
+  })
+
+  it('新建条目写库失败：不改项目与内存', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+
+    db.tableErrors.items = { code: '42501', message: 'permission denied' }
+    await expect(
+      store.addNextAction(project.id, { content: '准备资料', scheduledAt: T })
+    ).rejects.toThrow('没有权限操作这条云端数据')
+
+    expect(store.getProjectOpenItems(project.id)).toHaveLength(1)
+    expect(db.rows('items')).toHaveLength(1)
+  })
+})
+
+describe('完成下一步的追问（6.8）', () => {
   const setupProject = async (store: ReturnType<typeof useItemStore>) => {
     const project = await store.createProject({
       title: '换房',
       outcome: '拿到房产证',
       nextAction: { content: '约中介看房', scheduledAt: T }
     })
-    return { project, nextItem: store.getItem(project.nextActionId!)! }
+    const nextItem = store.getProjectOpenItems(project.id)[0]
+    return { project, nextItem }
   }
 
-  it('完成项目当前 #next：返回 needsFollowUp 并进入待追问列表', async () => {
+  it('完成项目最后一条下一步：返回 needsFollowUp 并进入待追问列表', async () => {
     const store = useItemStore()
     const { project, nextItem } = await setupProject(store)
 
@@ -438,24 +578,23 @@ describe('完成 #next 的追问（6.8）', () => {
     expect(store.pendingFollowUpProjects).toHaveLength(0)
   })
 
-  it('填写下一个动作：新建带时间的条目，#next 指向它并清除停滞', async () => {
+  it('追问时填写下一个动作：新增一条下一步并恢复推进', async () => {
     const store = useItemStore()
     const { project, nextItem } = await setupProject(store)
     await store.completeItem(nextItem.id)
 
     await expect(
-      store.chooseNextAction(project.id, { content: ' ', scheduledAt: T })
+      store.addNextAction(project.id, { content: ' ', scheduledAt: T })
     ).rejects.toThrow('请填写下一个具体动作')
     await expect(
-      store.chooseNextAction(project.id, { content: '准备资料', scheduledAt: null as never })
+      store.addNextAction(project.id, { content: '准备资料', scheduledAt: null as never })
     ).rejects.toThrow('请为下一个动作选择时间')
 
-    const created = await store.chooseNextAction(project.id, {
+    const created = await store.addNextAction(project.id, {
       content: '准备贷款资料',
       scheduledAt: T + 3600_000
     })
     expect(store.getProject(project.id)).toMatchObject({
-      nextActionId: created.id,
       stalledSince: null,
       archived: false
     })
@@ -465,34 +604,10 @@ describe('完成 #next 的追问（6.8）', () => {
       scheduledAt: T + 3600_000
     })
     expect(store.pendingFollowUpProjects).toHaveLength(0)
-    // 旧 #next 保留为已完成历史
     expect(store.getItem(nextItem.id)).toMatchObject({ status: 'done', projectId: project.id })
   })
 
-  it('项目已有未完成的 #next 时，不允许再追加下一个动作', async () => {
-    const store = useItemStore()
-    const { project } = await setupProject(store)
-    await expect(
-      store.chooseNextAction(project.id, { content: '另一个动作', scheduledAt: T })
-    ).rejects.toThrow('这个项目已经有下一个动作了，先完成它')
-  })
-
-  it('下一个动作写库失败：不改项目 #next、不污染内存', async () => {
-    const store = useItemStore()
-    const { project, nextItem } = await setupProject(store)
-    await store.completeItem(nextItem.id)
-
-    db.tableErrors.projects = { code: '42501', message: 'permission denied' }
-    await expect(
-      store.chooseNextAction(project.id, { content: '准备贷款资料', scheduledAt: T })
-    ).rejects.toThrow('没有权限操作这条云端数据')
-
-    expect(store.getProject(project.id)?.nextActionId).toBe(nextItem.id)
-    expect(store.items.filter((i) => i.status === 'actionable')).toHaveLength(0)
-    expect(db.rows('items').filter((r) => r.status === 'actionable')).toHaveLength(0)
-  })
-
-  it('项目已完成：归档、记录完成时间、清空 #next 与停滞', async () => {
+  it('项目已完成：归档、记录完成时间、清空停滞', async () => {
     const store = useItemStore()
     const { project, nextItem } = await setupProject(store)
     await store.completeItem(nextItem.id)
@@ -500,28 +615,26 @@ describe('完成 #next 的追问（6.8）', () => {
     await store.completeProject(project.id)
     expect(store.getProject(project.id)).toMatchObject({
       archived: true,
-      nextActionId: null,
       stalledSince: null,
       completedAt: expect.any(Number)
     })
-    expect(db.rows('projects')[0]).toMatchObject({ archived: true, next_action_id: null })
+    expect(db.rows('projects')[0]).toMatchObject({ archived: true })
     expect(store.pendingFollowUpProjects).toHaveLength(0)
-    // 旧 #next 仍是 done，可作历史
     expect(store.getItem(nextItem.id)?.status).toBe('done')
   })
 
-  it('项目还有未完成的 #next 时不能直接完成或停滞', async () => {
+  it('项目还有未完成下一步时不能直接完成或停滞', async () => {
     const store = useItemStore()
     const { project } = await setupProject(store)
     await expect(store.completeProject(project.id)).rejects.toThrow(
-      '请先完成当前的下一个动作'
+      '请先完成项目里的下一步事项'
     )
     await expect(store.markProjectStalled(project.id)).rejects.toThrow(
-      '请先完成当前的下一个动作'
+      '请先完成项目里的下一步事项'
     )
   })
 
-  it('暂时想不出：标记停滞，nextActionId 置空并记录 stalledSince', async () => {
+  it('暂时想不出：标记停滞并记录 stalledSince', async () => {
     const store = useItemStore()
     const { project, nextItem } = await setupProject(store)
     await store.completeItem(nextItem.id)
@@ -529,31 +642,27 @@ describe('完成 #next 的追问（6.8）', () => {
     const before = Date.now()
     await store.markProjectStalled(project.id)
     const updated = store.getProject(project.id)!
-    expect(updated.nextActionId).toBeNull()
     expect(updated.stalledSince).toBeGreaterThanOrEqual(before)
     expect(updated.archived).toBe(false)
     expect(db.rows('projects')[0]).toMatchObject({
-      next_action_id: null,
       stalled_since: updated.stalledSince
     })
     expect(store.pendingFollowUpProjects).toHaveLength(0)
     expect(store.getItem(nextItem.id)).toMatchObject({ status: 'done', projectId: project.id })
   })
 
-  it('停滞项目补上 #next 后 stalledSince 清空', async () => {
+  it('停滞项目补上下一步后 stalledSince 清空', async () => {
     const store = useItemStore()
     const { project, nextItem } = await setupProject(store)
     await store.completeItem(nextItem.id)
     await store.markProjectStalled(project.id)
 
-    const item = await store.chooseNextAction(project.id, {
+    const item = await store.addNextAction(project.id, {
       content: '先问清楚流程',
       scheduledAt: T
     })
-    expect(store.getProject(project.id)).toMatchObject({
-      nextActionId: item.id,
-      stalledSince: null
-    })
+    expect(store.getProject(project.id)).toMatchObject({ stalledSince: null })
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([item.id])
   })
 })
 
@@ -582,18 +691,17 @@ describe('委派跟进', () => {
     )
   })
 
-  it('委派的 #next 完成时同样触发项目追问', async () => {
+  it('项目里委派的下一步完成时同样触发项目追问', async () => {
     const store = useItemStore()
     const project = await store.createProject({
       title: '装修',
       outcome: '入住',
       nextAction: { content: '等师傅报价', scheduledAt: T }
     })
-    const nextItem = store.getItem(project.nextActionId!)!
+    const nextItem = store.getProjectOpenItems(project.id)[0]
     await store.updateItem(nextItem.id, { content: '等师傅报价' })
-    // 把 #next 改成委派（通过 store 层需要保持 waiting 状态）
     await store.delegateItem(nextItem.id, '王师傅', T + 1000)
-    expect(store.getProject(project.id)?.nextActionId).toBe(nextItem.id)
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([nextItem.id])
     expect(store.getItem(nextItem.id)?.status).toBe('waiting')
 
     const result = await store.completeItem(nextItem.id)
@@ -636,14 +744,14 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
     expect(db.rows('items')[0]).toMatchObject({ content: '开会', scheduled_at: T })
   })
 
-  it('把单步事项归入项目：成为该项目 #next 并清空停滞', async () => {
+  it('把单步事项归入停滞项目：成为该项目下一步并清空停滞', async () => {
     const store = useItemStore()
     const project = await store.createProject({
       title: '换房',
       outcome: '拿证',
       nextAction: { content: '看房', scheduledAt: T }
     })
-    await store.completeItem(project.nextActionId!)
+    await store.completeItem(store.getProjectOpenItems(project.id)[0].id)
     await store.markProjectStalled(project.id)
 
     const item = await store.captureToInbox('问贷款')
@@ -651,14 +759,12 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
     await store.updateItem(item.id, { projectId: project.id })
 
     expect(store.getItem(item.id)).toMatchObject({ projectId: project.id })
-    expect(store.getProject(project.id)).toMatchObject({
-      nextActionId: item.id,
-      stalledSince: null
-    })
-    expect(db.rows('projects')[0]).toMatchObject({ next_action_id: item.id, stalled_since: null })
+    expect(store.getProject(project.id)).toMatchObject({ stalledSince: null })
+    expect(db.rows('projects')[0]).toMatchObject({ stalled_since: null })
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([item.id])
   })
 
-  it('目标项目已有未完成 #next 时拒绝归入，不写库', async () => {
+  it('目标项目已有未完成下一步时仍可归入（多个下一步）', async () => {
     const store = useItemStore()
     const project = await store.createProject({
       title: '换房',
@@ -668,30 +774,46 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
     const item = await store.captureToInbox('问贷款')
     await store.scheduleItem(item.id, T + 1000)
 
-    await expect(store.updateItem(item.id, { projectId: project.id })).rejects.toThrow(
-      '这个项目已经有下一个动作了，先完成它'
-    )
-    expect(store.getItem(item.id)?.projectId).toBeNull()
+    await store.updateItem(item.id, { projectId: project.id })
+    expect(store.getItem(item.id)?.projectId).toBe(project.id)
+    expect(store.getProjectOpenItems(project.id)).toHaveLength(2)
   })
 
-  it('把 #next 移出项目：旧项目立即进入停滞', async () => {
+  it('把项目最后一条下一步移出项目：旧项目立即进入停滞', async () => {
     const store = useItemStore()
     const project = await store.createProject({
       title: '换房',
       outcome: '拿证',
       nextAction: { content: '看房', scheduledAt: T }
     })
-    const nextItem = store.getItem(project.nextActionId!)!
+    const nextItem = store.getProjectOpenItems(project.id)[0]
 
     await store.updateItem(nextItem.id, { projectId: null })
 
-    expect(store.getProject(project.id)?.nextActionId).toBeNull()
     expect(store.getProject(project.id)?.stalledSince).toBeTypeOf('number')
+    expect(store.getProjectOpenItems(project.id)).toHaveLength(0)
     expect(store.getItem(nextItem.id)?.projectId).toBeNull()
-    expect(db.rows('projects')[0].next_action_id).toBeNull()
+    expect(typeof db.rows('projects')[0].stalled_since).toBe('number')
   })
 
-  it('把 #next 从一个项目转到另一个项目：旧项目停滞、新项目接上', async () => {
+  it('项目还有别的下一步时，移走其中一条不会让项目停滞', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+    await store.addNextAction(project.id, { content: '问贷款', scheduledAt: T + 1000 })
+    const first = store.getProjectOpenItems(project.id)[0]
+
+    await store.updateItem(first.id, { projectId: null })
+
+    expect(store.getProject(project.id)?.stalledSince).toBeNull()
+    expect(store.getProjectOpenItems(project.id)).toHaveLength(1)
+    expect(db.rows('projects')[0].stalled_since).toBeNull()
+  })
+
+  it('把下一步从一个项目转到另一个项目：旧项目停滞、新项目接收', async () => {
     const store = useItemStore()
     const p1 = await store.createProject({
       title: 'A',
@@ -703,18 +825,17 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
       outcome: 'B 完成',
       nextAction: { content: 'B1', scheduledAt: T }
     })
-    await store.completeItem(p2.nextActionId!)
-    await store.markProjectStalled(p2.id)
 
-    const aNext = store.getItem(p1.nextActionId!)!
+    const aNext = store.getProjectOpenItems(p1.id)[0]
+    const bFirst = store.getProjectOpenItems(p2.id)[0]
     await store.updateItem(aNext.id, { projectId: p2.id })
 
-    expect(store.getProject(p1.id)?.nextActionId).toBeNull()
     expect(store.getProject(p1.id)?.stalledSince).toBeTypeOf('number')
-    expect(store.getProject(p2.id)).toMatchObject({
-      nextActionId: aNext.id,
-      stalledSince: null
-    })
+    expect(store.getProjectOpenItems(p1.id)).toHaveLength(0)
+    const p2Open = store.getProjectOpenItems(p2.id).map((i) => i.id)
+    expect(p2Open).toHaveLength(2)
+    expect(p2Open).toEqual(expect.arrayContaining([bFirst.id, aNext.id]))
+    expect(store.getProject(p2.id)?.stalledSince).toBeNull()
   })
 
   it('归属更新失败：回滚项目改动，内存不变', async () => {
@@ -724,8 +845,9 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
       outcome: '拿证',
       nextAction: { content: '看房', scheduledAt: T }
     })
-    await store.completeItem(project.nextActionId!)
+    await store.completeItem(store.getProjectOpenItems(project.id)[0].id)
     await store.markProjectStalled(project.id)
+    const stalledSince = store.getProject(project.id)!.stalledSince
 
     const item = await store.captureToInbox('问贷款')
     await store.scheduleItem(item.id, T + 1000)
@@ -735,8 +857,24 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
       '没有权限操作这条云端数据'
     )
 
-    expect(store.getProject(project.id)?.nextActionId).toBeNull()
-    expect(db.rows('projects')[0].next_action_id).toBeNull()
+    expect(store.getProject(project.id)?.stalledSince).toBe(stalledSince)
+    expect(db.rows('projects')[0].stalled_since).toBe(stalledSince)
     expect(store.getItem(item.id)?.projectId).toBeNull()
+  })
+
+  it('把项目里最后一条下一步移到以后再说：项目停滞、条目清空归属', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+    const nextItem = store.getProjectOpenItems(project.id)[0]
+
+    await store.moveToSomeday(nextItem.id)
+
+    expect(store.getProject(project.id)?.stalledSince).toBeTypeOf('number')
+    expect(db.rows('projects')[0].stalled_since).toBeTypeOf('number')
+    expect(store.getItem(nextItem.id)).toMatchObject({ status: 'someday', projectId: null })
   })
 })

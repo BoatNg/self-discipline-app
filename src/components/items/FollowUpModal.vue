@@ -88,7 +88,7 @@ async function saveNext() {
   error.value = ''
   saving.value = true
   try {
-    await store.chooseNextAction(props.projectId, {
+    await store.addNextAction(props.projectId, {
       content: content.value.trim(),
       scheduledAt
     })

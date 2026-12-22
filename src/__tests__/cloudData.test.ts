@@ -353,7 +353,6 @@ describe('projects / items 数据访问（事项管理域）', () => {
     id: 'p1',
     title: '换房',
     outcome: '拿到房产证',
-    nextActionId: 'i1',
     stalledSince: null,
     createdAt: 1000,
     completedAt: null,
@@ -383,7 +382,6 @@ describe('projects / items 数据访问（事项管理域）', () => {
       owner_id: 'user-1',
       title: '换房',
       outcome: '拿到房产证',
-      next_action_id: 'i1',
       stalled_since: null,
       created_at: 1000,
       completed_at: null,
@@ -407,7 +405,6 @@ describe('projects / items 数据访问（事项管理域）', () => {
       owner_id: 'other-user',
       title: '别人',
       outcome: 'x',
-      next_action_id: null,
       stalled_since: null,
       created_at: 1000,
       completed_at: null,
@@ -420,7 +417,6 @@ describe('projects / items 数据访问（事项管理域）', () => {
         id: 'p1',
         title: '换房',
         outcome: '拿到房产证',
-        nextActionId: 'i1',
         stalledSince: null,
         createdAt: 1000,
         completedAt: null,
@@ -459,7 +455,6 @@ describe('projects / items 数据访问（事项管理域）', () => {
       id: 'p1',
       title: '换房',
       outcome: '拿到房产证',
-      next_action_id: 'i1',
       stalled_since: null,
       created_at: 1000,
       completed_at: null,
@@ -482,7 +477,7 @@ describe('projects / items 数据访问（事项管理域）', () => {
     })
     expect(itemCall?.payload).not.toHaveProperty('owner_id')
 
-    expect(db.rows('projects')[0]).toMatchObject({ owner_id: 'user-1', next_action_id: 'i1' })
+    expect(db.rows('projects')[0]).toMatchObject({ owner_id: 'user-1' })
     expect(db.rows('items')[0]).toMatchObject({ owner_id: 'user-1', is_hard_time: true })
   })
 
@@ -492,7 +487,6 @@ describe('projects / items 数据访问（事项管理域）', () => {
       owner_id: 'user-1',
       title: '换房',
       outcome: '拿证',
-      next_action_id: 'i1',
       stalled_since: 100,
       archived: false
     })
@@ -509,13 +503,11 @@ describe('projects / items 数据访问（事项管理域）', () => {
     })
 
     await updateProjectRow('p1', {
-      nextActionId: null,
       stalledSince: 500,
       archived: true,
       completedAt: 600
     })
     expect(db.rows('projects')[0]).toMatchObject({
-      next_action_id: null,
       stalled_since: 500,
       archived: true,
       completed_at: 600

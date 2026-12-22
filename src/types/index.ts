@@ -121,7 +121,6 @@ export interface Project {
   id: string
   title: string
   outcome: string // 完成的样子，创建时必填，不允许空
-  nextActionId: string | null // 当前 #next，指向 Item；null = 停滞
   stalledSince: number | null // 变成停滞的时间，用于排序和提醒
   createdAt: number
   completedAt: number | null

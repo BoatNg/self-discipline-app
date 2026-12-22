@@ -29,6 +29,17 @@ function requireTime(value: number | null | undefined, message: string): number 
   return value
 }
 
+/** 项目里「未完成的下一步」= 归属该项目且状态为 actionable / waiting 的条目 */
+function isOpenItem(item: Item): boolean {
+  return item.status === 'actionable' || item.status === 'waiting'
+}
+
+/** 排序用到期时间：委派看跟进时间，普通看计划时间 */
+function dueTimeOf(item: Item): number {
+  if (item.status === 'waiting') return item.followUpAt ?? item.scheduledAt ?? Number.MAX_SAFE_INTEGER
+  return item.scheduledAt ?? Number.MAX_SAFE_INTEGER
+}
+
 export interface NextActionInput {
   content: string
   scheduledAt: number
@@ -60,7 +71,7 @@ export interface CompleteResult {
  * - 纯云端：所有写操作先落库成功再改内存，失败不污染状态
  * - 与 Task / CheckInRecord / UrgeLog 完全隔离，不参与习惯统计
  * - 在 store 层强制 5.1 不变量（完成的样子非空、任务区必带时间、委派必有跟进时间、
- *   一个项目只有一个 #next、失去 #next 即停滞且 stalledSince 必须可见）
+ *   项目可有多个未完成的下一步事项、失去全部下一步即停滞且 stalledSince 必须可见）
  */
 export const useItemStore = defineStore('items', () => {
   const projects = ref<Project[]>([])
@@ -85,16 +96,14 @@ export const useItemStore = defineStore('items', () => {
   const somedayCount = computed(() => somedayItems.value.length)
 
   /**
-   * 已完成 #next 但尚未回答「下一个动作是什么」的项目。
+   * 已完成最后一条下一步、但尚未回答「接下来做什么」的项目。
    * 正常流程下完成时立即弹追问；万一中途刷新/离开，回到页面仍会继续追问，不会静默跳过。
    */
   const pendingFollowUpProjects = computed(() => {
-    const doneIds = new Set(
-      items.value.filter((item) => item.status === 'done').map((item) => item.id)
-    )
-    return projects.value.filter(
-      (project) => !project.archived && !!project.nextActionId && doneIds.has(project.nextActionId)
-    )
+    return projects.value.filter((project) => {
+      if (project.archived || project.stalledSince !== null) return false
+      return !items.value.some((item) => item.projectId === project.id && isOpenItem(item))
+    })
   })
 
   function getItem(id: string): Item | undefined {
@@ -103,6 +112,13 @@ export const useItemStore = defineStore('items', () => {
 
   function getProject(id: string): Project | undefined {
     return projects.value.find((project) => project.id === id)
+  }
+
+  /** 某个项目当前所有未完成的下一步事项，按到期时间升序 */
+  function getProjectOpenItems(projectId: string): Item[] {
+    return items.value
+      .filter((item) => item.projectId === projectId && isOpenItem(item))
+      .sort((a, b) => dueTimeOf(a) - dueTimeOf(b) || a.createdAt - b.createdAt)
   }
 
   // ============ 云端加载 / 重置 ============
@@ -154,16 +170,40 @@ export const useItemStore = defineStore('items', () => {
 
   // ============ 收件箱 / 以后再说 的轻量处理 ============
 
+  /**
+   * 条目离开项目前：如果它是项目最后一条未完成事项，项目立即进入停滞。
+   * 返回需要同步写库的停滞变更；失败时由调用方回滚。
+   */
+  function pendingProjectStallAfterRemoval(item: Item): { project: Project; prev: number | null } | null {
+    if (!item.projectId || !isOpenItem(item)) return null
+    const project = getProject(item.projectId)
+    if (!project || project.archived) return null
+    const remains = items.value.some(
+      (other) => other.id !== item.id && other.projectId === project.id && isOpenItem(other)
+    )
+    if (remains) return null
+    return { project, prev: project.stalledSince }
+  }
+
   async function dropItem(id: string): Promise<void> {
     const item = getItem(id)
     if (!item) throw new Error('事项不存在')
-    if (item.projectId) {
-      const project = getProject(item.projectId)
-      if (project && !project.archived && project.nextActionId === id) {
-        throw new Error('这是项目当前的下一个动作，请先在项目推进里处理')
-      }
+    const stallChange = pendingProjectStallAfterRemoval(item)
+    const stalledSince = Date.now()
+    if (stallChange) {
+      await updateProjectRow(stallChange.project.id, { stalledSince })
     }
-    await updateItemRow(id, { status: 'dropped' })
+    try {
+      await updateItemRow(id, { status: 'dropped' })
+    } catch (err) {
+      if (stallChange) {
+        await updateProjectRow(stallChange.project.id, {
+          stalledSince: stallChange.prev
+        }).catch(() => undefined)
+      }
+      throw err
+    }
+    if (stallChange) stallChange.project.stalledSince = stalledSince
     item.status = 'dropped'
   }
 
@@ -173,11 +213,10 @@ export const useItemStore = defineStore('items', () => {
     if (item.status === 'done' || item.status === 'dropped') {
       throw new Error('这条已经不在待处理列表里了')
     }
-    if (item.projectId) {
-      const project = getProject(item.projectId)
-      if (project && !project.archived && project.nextActionId === id) {
-        throw new Error('这是项目当前的下一个动作，请先在项目推进里处理')
-      }
+    const stallChange = pendingProjectStallAfterRemoval(item)
+    const stalledSince = Date.now()
+    if (stallChange) {
+      await updateProjectRow(stallChange.project.id, { stalledSince })
     }
     const patch: ItemPatch = {
       status: 'someday',
@@ -188,7 +227,17 @@ export const useItemStore = defineStore('items', () => {
       followUpAt: null,
       completedAt: null
     }
-    await updateItemRow(id, patch)
+    try {
+      await updateItemRow(id, patch)
+    } catch (err) {
+      if (stallChange) {
+        await updateProjectRow(stallChange.project.id, {
+          stalledSince: stallChange.prev
+        }).catch(() => undefined)
+      }
+      throw err
+    }
+    if (stallChange) stallChange.project.stalledSince = stalledSince
     item.status = 'someday'
     item.projectId = null
     item.scheduledAt = null
@@ -270,8 +319,9 @@ export const useItemStore = defineStore('items', () => {
 
   /**
    * 完成一条事项。
-   * 若它是某个未归档项目的当前 #next，返回 needsFollowUp=true，
-   * 由界面立即弹出追问（填下一个动作 / 项目已完成 / 标记停滞）。
+   * 若它是所属项目最后一条未完成的下一步，返回 needsFollowUp=true，
+   * 由界面立即弹出追问（填下一个动作 / 项目已完成 / 标记停滞）；
+   * 项目里还有别的下一步时不打断，直接继续推进。
    */
   async function completeItem(id: string): Promise<CompleteResult> {
     const item = getItem(id)
@@ -284,10 +334,13 @@ export const useItemStore = defineStore('items', () => {
     item.status = 'done'
     item.completedAt = completedAt
 
-    const project = projects.value.find(
-      (p) => !p.archived && p.nextActionId === id
-    )
-    return { needsFollowUp: !!project, projectId: project?.id ?? null }
+    const project = item.projectId ? getProject(item.projectId) : undefined
+    if (!project || project.archived) {
+      return { needsFollowUp: false, projectId: null }
+    }
+    const remaining = getProjectOpenItems(project.id)
+    const needsFollowUp = remaining.length === 0
+    return { needsFollowUp, projectId: needsFollowUp ? project.id : null }
   }
 
   // ============ 项目 ============
@@ -318,14 +371,13 @@ export const useItemStore = defineStore('items', () => {
       id: projectId,
       title,
       outcome,
-      nextActionId: itemId,
       stalledSince: null,
       createdAt: now,
       completedAt: null,
       archived: false
     }
 
-    // 先插 Item 再插 Project：保证 project.nextActionId 始终指向真实存在的条目
+    // 先插 Item 再插 Project：任一步失败都回滚，避免留下孤立条目 / 空项目
     await insertItem(item)
     try {
       await insertProject(project)
@@ -360,7 +412,6 @@ export const useItemStore = defineStore('items', () => {
       id: projectId,
       title,
       outcome,
-      nextActionId: itemId,
       stalledSince: null,
       createdAt: now,
       completedAt: null,
@@ -396,19 +447,14 @@ export const useItemStore = defineStore('items', () => {
     return project
   }
 
-  function hasBlockingNext(project: Project): boolean {
-    if (!project.nextActionId) return false
-    const current = getItem(project.nextActionId)
-    if (!current) return false
-    return current.status === 'actionable' || current.status === 'waiting'
-  }
-
-  /** 回答「下一个动作是什么」：新建一个带时间的 #next，项目恢复推进 */
-  async function chooseNextAction(projectId: string, input: NextActionInput): Promise<Item> {
+  /**
+   * 给项目添加一条下一步事项（可多条，支持项目进行中或停滞时追加）。
+   * 项目已有其他下一步时直接追加，不会打断推进；项目停滞时清空 stalledSince。
+   */
+  async function addNextAction(projectId: string, input: NextActionInput): Promise<Item> {
     const project = getProject(projectId)
     if (!project) throw new Error('项目不存在')
     if (project.archived) throw new Error('项目已完成归档')
-    if (hasBlockingNext(project)) throw new Error('这个项目已经有下一个动作了，先完成它')
 
     const content = requireText(input.content, '请填写下一个具体动作')
     const scheduledAt = requireTime(input.scheduledAt, '请为下一个动作选择时间')
@@ -426,15 +472,17 @@ export const useItemStore = defineStore('items', () => {
     }
 
     await insertItem(item)
-    try {
-      await updateProjectRow(projectId, { nextActionId: item.id, stalledSince: null })
-    } catch (err) {
-      await deleteItemRow(item.id).catch(() => undefined)
-      throw err
+    const needClearStall = project.stalledSince !== null
+    if (needClearStall) {
+      try {
+        await updateProjectRow(projectId, { stalledSince: null })
+      } catch (err) {
+        await deleteItemRow(item.id).catch(() => undefined)
+        throw err
+      }
     }
     items.value.push(item)
-    project.nextActionId = item.id
-    project.stalledSince = null
+    if (needClearStall) project.stalledSince = null
     return item
   }
 
@@ -443,17 +491,17 @@ export const useItemStore = defineStore('items', () => {
     const project = getProject(projectId)
     if (!project) throw new Error('项目不存在')
     if (project.archived) throw new Error('项目已完成归档')
-    if (hasBlockingNext(project)) throw new Error('请先完成当前的下一个动作')
+    if (getProjectOpenItems(projectId).length > 0) {
+      throw new Error('请先完成项目里的下一步事项')
+    }
     const completedAt = Date.now()
     await updateProjectRow(projectId, {
       completedAt,
       archived: true,
-      nextActionId: null,
       stalledSince: null
     })
     project.completedAt = completedAt
     project.archived = true
-    project.nextActionId = null
     project.stalledSince = null
   }
 
@@ -462,10 +510,11 @@ export const useItemStore = defineStore('items', () => {
     const project = getProject(projectId)
     if (!project) throw new Error('项目不存在')
     if (project.archived) throw new Error('项目已完成归档')
-    if (hasBlockingNext(project)) throw new Error('请先完成当前的下一个动作')
+    if (getProjectOpenItems(projectId).length > 0) {
+      throw new Error('请先完成项目里的下一步事项')
+    }
     const stalledSince = Date.now()
-    await updateProjectRow(projectId, { nextActionId: null, stalledSince })
-    project.nextActionId = null
+    await updateProjectRow(projectId, { stalledSince })
     project.stalledSince = stalledSince
   }
 
@@ -473,8 +522,9 @@ export const useItemStore = defineStore('items', () => {
 
   /**
    * 编辑日程中条目的内容 / 时间 / 归属。
-   * 归属规则：一个项目同时只有一个未完成的 #next；
-   * 把条目移出项目（或移入别的项目）时，旧项目立即进入停滞。
+   * 归属规则：一个项目可以同时有多条未完成的下一步；
+   * 把项目里最后一条未完成事项移出时，旧项目立即进入停滞；
+   * 把条目归入停滞项目时，清空该项目的停滞时间。
    */
   async function updateItem(id: string, patch: ItemEditPatch): Promise<void> {
     const item = getItem(id)
@@ -506,7 +556,6 @@ export const useItemStore = defineStore('items', () => {
 
     const projectMap = new Map(projects.value.map((project) => [project.id, project]))
     const currentProject = item.projectId ? (projectMap.get(item.projectId) ?? null) : null
-    const wasNextOfCurrent = !!currentProject && currentProject.nextActionId === id
 
     let targetProject: Project | null = null
     let projectLinkChanged = false
@@ -514,14 +563,6 @@ export const useItemStore = defineStore('items', () => {
       if (patch.projectId !== null) {
         targetProject = projectMap.get(patch.projectId) ?? null
         if (!targetProject || targetProject.archived) throw new Error('目标项目不存在或已归档')
-        // 目标项目已有一个未完成的 #next 时不允许再塞入
-        if (
-          targetProject.nextActionId &&
-          targetProject.nextActionId !== id &&
-          hasBlockingNext(targetProject)
-        ) {
-          throw new Error('这个项目已经有下一个动作了，先完成它')
-        }
       }
       next.projectId = patch.projectId
       projectLinkChanged = true
@@ -534,24 +575,23 @@ export const useItemStore = defineStore('items', () => {
     }
     const projectChanges: PendingProjectChange[] = []
     if (projectLinkChanged) {
-      if (currentProject && wasNextOfCurrent) {
-        projectChanges.push({
-          project: currentProject,
-          patch: { nextActionId: null, stalledSince: Date.now() },
-          rollback: {
-            nextActionId: currentProject.nextActionId,
-            stalledSince: currentProject.stalledSince
-          }
-        })
+      if (currentProject && !currentProject.archived) {
+        const remains = items.value.some(
+          (other) => other.id !== id && other.projectId === currentProject.id && isOpenItem(other)
+        )
+        if (!remains) {
+          projectChanges.push({
+            project: currentProject,
+            patch: { stalledSince: Date.now() },
+            rollback: { stalledSince: currentProject.stalledSince }
+          })
+        }
       }
-      if (targetProject) {
+      if (targetProject && targetProject.stalledSince !== null) {
         projectChanges.push({
           project: targetProject,
-          patch: { nextActionId: id, stalledSince: null },
-          rollback: {
-            nextActionId: targetProject.nextActionId,
-            stalledSince: targetProject.stalledSince
-          }
+          patch: { stalledSince: null },
+          rollback: { stalledSince: targetProject.stalledSince }
         })
       }
     }
@@ -590,9 +630,6 @@ export const useItemStore = defineStore('items', () => {
     item.waitingFor = next.waitingFor
     item.followUpAt = next.followUpAt
     for (const change of projectChanges) {
-      if (change.patch.nextActionId !== undefined) {
-        change.project.nextActionId = change.patch.nextActionId
-      }
       if (change.patch.stalledSince !== undefined) {
         change.project.stalledSince = change.patch.stalledSince
       }
@@ -612,6 +649,7 @@ export const useItemStore = defineStore('items', () => {
     pendingFollowUpProjects,
     getItem,
     getProject,
+    getProjectOpenItems,
     loadFromCloud,
     reset,
     captureToInbox,
@@ -623,7 +661,7 @@ export const useItemStore = defineStore('items', () => {
     completeItem,
     createProject,
     createProjectFromItem,
-    chooseNextAction,
+    addNextAction,
     completeProject,
     markProjectStalled,
     updateItem

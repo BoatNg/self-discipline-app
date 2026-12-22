@@ -3,7 +3,10 @@ import { DAY_MS } from './scheduleGroups'
 
 export interface ProjectIndexEntry {
   project: Project
+  /** 最靠前的一条未完成下一步（停滞时为空） */
   nextItem: Item | null
+  /** 项目当前未完成的下一步数量 */
+  openCount: number
   isStalled: boolean
   stalledDays: number
   stalledAt: number | null
@@ -24,16 +27,27 @@ function dueTimeOf(item: Item): number {
 }
 
 /**
- * 项目索引：停滞置顶防蒸发，活跃按 #next 时间排序，归档折叠。
- * 停滞定义：项目未归档，且没有一个「未完成的 nextAction」。
- * 委派的 #next（waiting）不算停滞——它有跟进时间，到点处理。
+ * 项目索引：停滞置顶防蒸发，活跃按最早一条下一步的时间排序，归档折叠。
+ * 活跃定义：项目未归档，且有至少一条归属该项目、状态为 actionable / waiting 的条目；
+ * 一条都没有即停滞（委派的 waiting 也算下一步，它有跟进时间，到点处理）。
  */
 export function buildProjectIndex(
   projects: Project[],
   items: Item[],
   now = Date.now()
 ): ProjectIndex {
-  const itemMap = new Map(items.map((item) => [item.id, item]))
+  const openByProject = new Map<string, Item[]>()
+  for (const item of items) {
+    if (!item.projectId) continue
+    if (item.status !== 'actionable' && item.status !== 'waiting') continue
+    const list = openByProject.get(item.projectId)
+    if (list) list.push(item)
+    else openByProject.set(item.projectId, [item])
+  }
+  for (const list of openByProject.values()) {
+    list.sort((a, b) => dueTimeOf(a) - dueTimeOf(b) || a.createdAt - b.createdAt)
+  }
+
   const stalled: ProjectIndexEntry[] = []
   const active: ProjectIndexEntry[] = []
   const archived: Project[] = []
@@ -43,17 +57,22 @@ export function buildProjectIndex(
       archived.push(project)
       continue
     }
-    const nextItem = project.nextActionId ? (itemMap.get(project.nextActionId) ?? null) : null
-    const hasActiveNext =
-      !!nextItem && (nextItem.status === 'actionable' || nextItem.status === 'waiting')
-
-    if (hasActiveNext) {
-      active.push({ project, nextItem, isStalled: false, stalledDays: 0, stalledAt: null })
+    const openItems = openByProject.get(project.id) ?? []
+    if (openItems.length > 0) {
+      active.push({
+        project,
+        nextItem: openItems[0],
+        openCount: openItems.length,
+        isStalled: false,
+        stalledDays: 0,
+        stalledAt: null
+      })
     } else {
       const stalledAt = project.stalledSince ?? project.createdAt
       stalled.push({
         project,
         nextItem: null,
+        openCount: 0,
         isStalled: true,
         stalledDays: Math.max(0, Math.floor((now - stalledAt) / DAY_MS)),
         stalledAt

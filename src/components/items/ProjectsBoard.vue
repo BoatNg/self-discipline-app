@@ -23,7 +23,8 @@
             <span class="min-w-0">
               <span class="block truncate">{{ entry.project.title }}</span>
               <span class="mt-0.5 block truncate text-[13px] text-calm-500">
-                下一步：{{ entry.nextItem?.content }}
+                下一步：{{ entry.nextItem?.content
+                }}{{ entry.openCount > 1 ? ` 等 ${entry.openCount} 项` : '' }}
               </span>
             </span>
             <span class="shrink-0 text-[14px] tabular-nums text-calm-500">

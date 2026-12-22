@@ -98,7 +98,6 @@ describe('init 初始化', () => {
       owner_id: 'user-1',
       title: '换房',
       outcome: '拿证',
-      next_action_id: 'i1',
       stalled_since: null,
       created_at: 1000,
       completed_at: null,

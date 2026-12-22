@@ -12,72 +12,110 @@
       </p>
 
       <section v-if="!project.archived" class="mt-7">
-        <h3 class="text-[14px] font-medium" :class="isStalled ? 'text-clay-600' : 'text-calm-500'">
-          {{ isStalled ? `已停滞 ${stalledDays} 天` : '下一步' }}
+        <h3
+          class="flex items-center gap-1.5 text-[14px] font-medium"
+          :class="isStalled ? 'text-clay-600' : 'text-calm-500'"
+        >
+          <span>{{ isStalled ? `已停滞 ${stalledDays} 天` : '下一步' }}</span>
+          <span
+            v-if="!isStalled && openItems.length > 0"
+            class="tabular-nums text-calm-400"
+            aria-hidden="true"
+          >
+            {{ openItems.length }}
+          </span>
         </h3>
 
-        <div v-if="activeNext" class="flex min-h-[60px] items-center gap-3 py-2">
-          <button
-            type="button"
-            class="tick"
-            :aria-label="`完成：${activeNext.content}`"
-            :disabled="completing"
-            @click="completeNext"
+        <div v-if="openItems.length > 0" class="divide-y divide-calm-100">
+          <div
+            v-for="item in openItems"
+            :key="item.id"
+            class="flex min-h-[60px] items-center gap-3 py-2"
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+            <button
+              type="button"
+              class="tick"
+              :aria-label="`完成：${item.content}`"
+              :disabled="completingId !== null"
+              @click="completeNext(item)"
             >
-              <path d="m5 12.5 4.5 4.5L19 7.5" />
-            </svg>
-          </button>
-          <div class="min-w-0 flex-1">
-            <p class="break-words text-[16px] leading-snug text-calm-900">
-              {{ activeNext.content }}
-            </p>
-            <p class="mt-0.5 text-[13px] tabular-nums text-calm-500">
-              {{ nextTimeText(activeNext) }}
-            </p>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            </button>
+            <div class="min-w-0 flex-1">
+              <p class="break-words text-[16px] leading-snug text-calm-900">
+                {{ item.content }}
+              </p>
+              <p class="mt-0.5 text-[13px] tabular-nums text-calm-500">
+                {{ nextTimeText(item) }}
+              </p>
+            </div>
           </div>
         </div>
 
-        <template v-else-if="isStalled">
-          <form v-if="nextFormOpen" class="mt-3 space-y-3" @submit.prevent="saveNextAction">
-            <input
-              id="detail-next-content"
-              v-model="nextContent"
-              type="text"
-              autocomplete="off"
-              aria-label="下一个具体动作"
-              placeholder="例如：先问清楚需要哪些材料"
-              class="field-input"
+        <form v-if="nextFormOpen" class="mt-3 space-y-3" @submit.prevent="saveNextAction">
+          <input
+            id="detail-next-content"
+            v-model="nextContent"
+            type="text"
+            autocomplete="off"
+            aria-label="下一个具体动作"
+            placeholder="例如：先问清楚需要哪些材料"
+            class="field-input"
+            :disabled="savingNext"
+          />
+          <DateTimePicker
+            id="detail-next-time"
+            v-model="nextTime"
+            aria-label="下一个动作的时间"
+            :disabled="savingNext"
+          />
+          <p v-if="nextError" class="text-[14px] text-clay-600" role="alert">{{ nextError }}</p>
+          <div class="flex gap-2">
+            <button
+              type="submit"
+              class="btn-primary min-h-[52px] flex-1"
               :disabled="savingNext"
-            />
-            <DateTimePicker
-              id="detail-next-time"
-              v-model="nextTime"
-              aria-label="下一个动作的时间"
-              :disabled="savingNext"
-            />
-            <p v-if="nextError" class="text-[14px] text-clay-600" role="alert">{{ nextError }}</p>
-            <button type="submit" class="btn-primary min-h-[52px] w-full" :disabled="savingNext">
+            >
               {{ savingNext ? '保存中...' : '保存下一步' }}
             </button>
-          </form>
+            <button
+              type="button"
+              class="btn-secondary px-4"
+              :disabled="savingNext"
+              @click="closeNextForm"
+            >
+              取消
+            </button>
+          </div>
+        </form>
+        <template v-else>
           <button
-            v-else
+            v-if="isStalled"
             type="button"
             class="btn-primary mt-3 min-h-[52px] w-full"
             @click="openNextForm"
           >
             补一个下一步
+          </button>
+          <button
+            v-else-if="!hasPendingFollowUp"
+            type="button"
+            class="btn-secondary mt-3 min-h-[48px] w-full"
+            @click="openNextForm"
+          >
+            添加下一步
           </button>
         </template>
       </section>
@@ -126,13 +164,8 @@ const now = useNow()
 const projectId = computed(() => String(route.params.id ?? ''))
 const project = computed(() => store.getProject(projectId.value))
 
-const activeNext = computed(() => {
-  const id = project.value?.nextActionId
-  if (!id) return null
-  const item = store.getItem(id)
-  if (!item) return null
-  return item.status === 'actionable' || item.status === 'waiting' ? item : null
-})
+/** 项目下所有未完成的下一步（可多条），按到期时间升序 */
+const openItems = computed(() => store.getProjectOpenItems(projectId.value))
 
 const hasPendingFollowUp = computed(() => {
   return store.pendingFollowUpProjects.some((p) => p.id === projectId.value)
@@ -140,7 +173,10 @@ const hasPendingFollowUp = computed(() => {
 
 const isStalled = computed(() => {
   return (
-    !!project.value && !project.value.archived && !activeNext.value && !hasPendingFollowUp.value
+    !!project.value &&
+    !project.value.archived &&
+    openItems.value.length === 0 &&
+    !hasPendingFollowUp.value
   )
 })
 
@@ -161,7 +197,7 @@ const followUpProjectId = computed(() => {
   return id ?? null
 })
 
-const completing = ref(false)
+const completingId = ref<string | null>(null)
 const nextFormOpen = ref(false)
 const nextContent = ref('')
 const nextTime = ref(defaultScheduleTimestamp())
@@ -196,6 +232,12 @@ function openNextForm() {
   nextFormOpen.value = true
 }
 
+function closeNextForm() {
+  if (savingNext.value) return
+  nextFormOpen.value = false
+  nextError.value = ''
+}
+
 async function saveNextAction() {
   if (savingNext.value) return
   const content = nextContent.value.trim()
@@ -211,7 +253,7 @@ async function saveNextAction() {
   nextError.value = ''
   savingNext.value = true
   try {
-    await store.chooseNextAction(projectId.value, { content, scheduledAt })
+    await store.addNextAction(projectId.value, { content, scheduledAt })
     nextFormOpen.value = false
   } catch (err) {
     nextError.value = (err as Error).message || '保存失败，请重试'
@@ -220,16 +262,16 @@ async function saveNextAction() {
   }
 }
 
-async function completeNext() {
-  if (!activeNext.value || completing.value) return
-  completing.value = true
+async function completeNext(item: Item) {
+  if (completingId.value) return
+  completingId.value = item.id
   try {
-    await store.completeItem(activeNext.value.id)
-    // pendingFollowUpProjects 会驱动 FollowUpModal 弹出
+    await store.completeItem(item.id)
+    // 只有完成项目最后一条下一步时，pendingFollowUpProjects 才会驱动 FollowUpModal 弹出
   } catch (err) {
     notifyError(err, '完成事项失败，请稍后重试')
   } finally {
-    completing.value = false
+    completingId.value = null
   }
 }
 </script>

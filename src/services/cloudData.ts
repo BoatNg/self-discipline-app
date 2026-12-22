@@ -280,7 +280,6 @@ function toProject(row: ProjectRow): Project {
     id: row.id,
     title: row.title,
     outcome: row.outcome,
-    nextActionId: row.next_action_id ?? null,
     stalledSince: row.stalled_since ?? null,
     createdAt: row.created_at,
     completedAt: row.completed_at ?? null,
@@ -327,7 +326,6 @@ function projectToInsert(project: Project): ProjectInsert {
     id: project.id,
     title: project.title,
     outcome: project.outcome,
-    next_action_id: project.nextActionId,
     stalled_since: project.stalledSince,
     created_at: project.createdAt,
     completed_at: project.completedAt,
@@ -343,7 +341,6 @@ export async function insertProject(project: Project): Promise<void> {
 export interface ProjectPatch {
   title?: string
   outcome?: string
-  nextActionId?: string | null
   stalledSince?: number | null
   completedAt?: number | null
   archived?: boolean
@@ -353,7 +350,6 @@ export async function updateProjectRow(id: string, patch: ProjectPatch): Promise
   const row: Record<string, unknown> = {}
   if (patch.title !== undefined) row.title = patch.title
   if (patch.outcome !== undefined) row.outcome = patch.outcome
-  if (patch.nextActionId !== undefined) row.next_action_id = patch.nextActionId
   if (patch.stalledSince !== undefined) row.stalled_since = patch.stalledSince
   if (patch.completedAt !== undefined) row.completed_at = patch.completedAt
   if (patch.archived !== undefined) row.archived = patch.archived

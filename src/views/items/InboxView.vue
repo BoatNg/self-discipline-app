@@ -9,185 +9,164 @@
       <router-link to="/items" class="btn-primary">去日程</router-link>
     </EmptyState>
 
-    <EmptyState
-      v-else-if="!current"
-      :title="`剩下的 ${store.inboxCount} 条先跳过了`"
-      hint="想继续处理时再回来"
-    >
-      <button type="button" class="btn-primary" @click="resumeSkipped">继续处理</button>
-    </EmptyState>
+    <template v-else>
+      <p class="mb-2 text-[13px] text-calm-500">逐条安排去处，或点右下角 + 继续记</p>
 
-    <!-- 一次一条，一屏一问 -->
-    <section v-else>
-      <p class="text-[14px] tabular-nums text-calm-500">还剩 {{ remainingCount }} 条</p>
-      <h2 class="mt-2 break-words text-[26px] font-semibold leading-snug text-calm-900">
-        {{ current.content }}
-      </h2>
+      <p v-if="error" class="mb-3 text-[14px] text-clay-600" role="alert">{{ error }}</p>
 
-      <template v-if="step === 'needAction'">
-        <p class="mt-2 text-[16px] text-calm-600">这条还需要行动吗？</p>
-        <div class="mt-6 space-y-2.5">
-          <button type="button" class="choice" :disabled="busy" @click="step = 'multi'">
-            需要
-          </button>
-          <button type="button" class="choice" :disabled="busy" @click="step = 'noAction'">
-            不需要
-          </button>
-        </div>
-        <button type="button" class="btn-text mt-2" :disabled="busy" @click="skipCurrent">
-          先跳过
-        </button>
-      </template>
+      <ul class="divide-y divide-calm-200">
+        <li v-for="item in store.inboxItems" :key="item.id" class="py-3">
+          <div class="flex items-start gap-3">
+            <button
+              type="button"
+              class="tick mt-0.5 shrink-0"
+              :aria-label="`完成：${item.content}`"
+              :disabled="busy"
+              @click="completeItem(item)"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            </button>
 
-      <template v-else-if="step === 'noAction'">
-        <p class="mt-2 text-[16px] text-calm-600">那它怎么处理？</p>
-        <div class="mt-6 space-y-2.5">
-          <button
-            type="button"
-            class="choice"
-            :disabled="busy"
-            @click="runAction(() => store.moveToSomeday(current!.id))"
+            <div class="min-w-0 flex-1">
+              <p class="break-words text-[16px] leading-snug text-calm-900">{{ item.content }}</p>
+
+              <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  class="action-chip"
+                  :class="{ 'action-chip-active': isPanelOpen(item.id, 'schedule') }"
+                  :disabled="busy"
+                  :aria-expanded="isPanelOpen(item.id, 'schedule')"
+                  @click="openPanel(item.id, 'schedule')"
+                >
+                  定时间
+                </button>
+                <button
+                  type="button"
+                  class="action-chip"
+                  :class="{ 'action-chip-active': isPanelOpen(item.id, 'delegate') }"
+                  :disabled="busy"
+                  :aria-expanded="isPanelOpen(item.id, 'delegate')"
+                  @click="openPanel(item.id, 'delegate')"
+                >
+                  委派
+                </button>
+                <button type="button" class="action-chip" :disabled="busy" @click="toProject(item)">
+                  变成项目
+                </button>
+                <button type="button" class="action-chip" :disabled="busy" @click="toSomeday(item)">
+                  以后再说
+                </button>
+                <button
+                  type="button"
+                  class="action-chip action-chip-danger"
+                  :disabled="busy"
+                  @click="removeItem(item)"
+                >
+                  删除
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 行内定时间面板 -->
+          <form
+            v-if="isPanelOpen(item.id, 'schedule')"
+            class="mt-3 space-y-2.5 rounded-2xl border border-calm-200 bg-white p-3"
+            @submit.prevent="submitSchedule(item)"
           >
-            以后再说
-          </button>
-          <button
-            type="button"
-            class="choice"
-            :disabled="busy"
-            @click="runAction(() => store.dropItem(current!.id))"
-          >
-            删除
-          </button>
-        </div>
-        <button type="button" class="btn-text mt-2" :disabled="busy" @click="step = 'needAction'">
-          上一步
-        </button>
-      </template>
+            <p class="text-[13px] font-medium text-calm-700">什么时候做？</p>
+            <DateTimePicker
+              id="inbox-schedule-time"
+              v-model="scheduleValue"
+              aria-label="计划时间"
+              :disabled="busy"
+            />
+            <HardTimeCheck id="inbox-schedule-hard" v-model="scheduleHard" :disabled="busy" />
+            <div class="flex gap-2">
+              <button
+                type="submit"
+                class="btn-primary min-h-[44px] flex-1 text-[15px]"
+                :disabled="busy"
+              >
+                加入日程
+              </button>
+              <button type="button" class="btn-secondary px-4" :disabled="busy" @click="closePanel">
+                取消
+              </button>
+            </div>
+          </form>
 
-      <template v-else-if="step === 'multi'">
-        <p class="mt-2 text-[16px] text-calm-600">需要多个行动才能完成吗？</p>
-        <div class="mt-6 space-y-2.5">
-          <button type="button" class="choice" :disabled="busy" @click="step = 'single'">
-            否，单个行动
-          </button>
-          <button type="button" class="choice" :disabled="busy" @click="goCreateProject">
-            是，建成项目
-          </button>
-        </div>
-        <button type="button" class="btn-text mt-2" :disabled="busy" @click="step = 'needAction'">
-          上一步
-        </button>
-      </template>
-
-      <template v-else-if="step === 'single'">
-        <p class="mt-2 text-[16px] text-calm-600">这一步怎么安排？</p>
-        <div class="mt-6 space-y-2.5">
-          <button
-            type="button"
-            class="choice"
-            :disabled="busy"
-            @click="runAction(() => store.completeItem(current!.id))"
+          <!-- 行内委派面板 -->
+          <form
+            v-if="isPanelOpen(item.id, 'delegate')"
+            class="mt-3 space-y-2.5 rounded-2xl border border-calm-200 bg-white p-3"
+            @submit.prevent="submitDelegate(item)"
           >
-            两分钟内做完
-          </button>
-          <button type="button" class="choice" :disabled="busy" @click="step = 'schedule'">
-            定个时间
-          </button>
-          <button type="button" class="choice" :disabled="busy" @click="step = 'delegate'">
-            委派出去
-          </button>
-          <button
-            type="button"
-            class="choice"
-            :disabled="busy"
-            @click="runAction(() => store.moveToSomeday(current!.id))"
-          >
-            不急，以后再说
-          </button>
-        </div>
-        <button type="button" class="btn-text mt-2" :disabled="busy" @click="step = 'multi'">
-          上一步
-        </button>
-      </template>
-
-      <template v-else-if="step === 'schedule'">
-        <p class="mt-2 text-[16px] text-calm-600">什么时候做？</p>
-        <div class="mt-6 space-y-3">
-          <DateTimePicker
-            id="inbox-schedule-time"
-            v-model="scheduleValue"
-            aria-label="计划时间"
-            :disabled="busy"
-          />
-          <HardTimeCheck id="inbox-schedule-hard" v-model="scheduleHard" :disabled="busy" />
-          <button
-            type="button"
-            class="btn-primary min-h-[52px] w-full"
-            :disabled="busy"
-            @click="submitSchedule"
-          >
-            加入日程
-          </button>
-        </div>
-        <button type="button" class="btn-text mt-2" :disabled="busy" @click="step = 'single'">
-          上一步
-        </button>
-      </template>
-
-      <template v-else>
-        <p class="mt-2 text-[16px] text-calm-600">交给谁，什么时候跟进？</p>
-        <div class="mt-6 space-y-3">
-          <input
-            id="inbox-waiting-for"
-            v-model="waitingFor"
-            type="text"
-            autocomplete="off"
-            aria-label="跟进对象"
-            placeholder="例如：张三"
-            class="field-input"
-            :disabled="busy"
-          />
-          <DateTimePicker
-            id="inbox-followup-time"
-            v-model="followUpValue"
-            aria-label="跟进时间"
-            :disabled="busy"
-          />
-          <button
-            type="button"
-            class="btn-primary min-h-[52px] w-full"
-            :disabled="busy"
-            @click="submitDelegate"
-          >
-            记下跟进
-          </button>
-        </div>
-        <button type="button" class="btn-text mt-2" :disabled="busy" @click="step = 'single'">
-          上一步
-        </button>
-      </template>
-
-      <p v-if="error" class="mt-3 text-[14px] text-clay-600" role="alert">{{ error }}</p>
-    </section>
+            <p class="text-[13px] font-medium text-calm-700">交给谁，什么时候跟进？</p>
+            <input
+              id="inbox-waiting-for"
+              v-model="waitingFor"
+              type="text"
+              autocomplete="off"
+              aria-label="跟进对象"
+              placeholder="例如：张三"
+              class="field-input"
+              :disabled="busy"
+            />
+            <DateTimePicker
+              id="inbox-followup-time"
+              v-model="followUpValue"
+              aria-label="跟进时间"
+              :disabled="busy"
+            />
+            <div class="flex gap-2">
+              <button
+                type="submit"
+                class="btn-primary min-h-[44px] flex-1 text-[15px]"
+                :disabled="busy"
+              >
+                记下跟进
+              </button>
+              <button type="button" class="btn-secondary px-4" :disabled="busy" @click="closePanel">
+                取消
+              </button>
+            </div>
+          </form>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useItemStore } from '@/stores/useItemStore'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'
+import type { Item } from '@/types'
 
-type Step = 'needAction' | 'noAction' | 'multi' | 'single' | 'schedule' | 'delegate'
+type PanelMode = 'schedule' | 'delegate'
 
 const router = useRouter()
 const store = useItemStore()
 
-const step = ref<Step>('needAction')
-const skippedIds = ref<string[]>([])
+const activePanel = ref<{ itemId: string; mode: PanelMode } | null>(null)
 const busy = ref(false)
 const error = ref('')
 const scheduleValue = ref(defaultScheduleTimestamp())
@@ -195,80 +174,90 @@ const scheduleHard = ref(false)
 const waitingFor = ref('')
 const followUpValue = ref(defaultScheduleTimestamp())
 
-const current = computed(() => {
-  return store.inboxItems.find((item) => !skippedIds.value.includes(item.id)) ?? null
-})
-
-const remainingCount = computed(() => {
-  return store.inboxItems.filter((item) => !skippedIds.value.includes(item.id)).length
-})
-
-watch(
-  () => current.value?.id,
-  () => {
-    step.value = 'needAction'
-    error.value = ''
-    scheduleValue.value = defaultScheduleTimestamp()
-    scheduleHard.value = false
-    waitingFor.value = ''
-    followUpValue.value = defaultScheduleTimestamp()
-  }
-)
-
-// 清空后清掉跳过记录，下次新收进来的条目正常出现
-watch(
-  () => store.inboxCount,
-  (count) => {
-    if (count === 0) skippedIds.value = []
-  }
-)
-
-function skipCurrent() {
-  if (!current.value) return
-  if (!skippedIds.value.includes(current.value.id)) {
-    skippedIds.value = [...skippedIds.value, current.value.id]
-  }
+function isPanelOpen(itemId: string, mode: PanelMode): boolean {
+  return activePanel.value?.itemId === itemId && activePanel.value.mode === mode
 }
 
-function resumeSkipped() {
-  skippedIds.value = []
+function resetPanelFields() {
+  error.value = ''
+  scheduleValue.value = defaultScheduleTimestamp()
+  scheduleHard.value = false
+  waitingFor.value = ''
+  followUpValue.value = defaultScheduleTimestamp()
 }
 
-function goCreateProject() {
-  if (!current.value) return
-  void router.push({
-    path: '/items/project/create',
-    query: { itemId: current.value.id, from: 'inbox' }
-  })
-}
-
-async function runAction(action: () => Promise<unknown>) {
+function openPanel(itemId: string, mode: PanelMode) {
   if (busy.value) return
+  if (isPanelOpen(itemId, mode)) {
+    activePanel.value = null
+    return
+  }
+  activePanel.value = { itemId, mode }
+  resetPanelFields()
+}
+
+function closePanel() {
+  if (busy.value) return
+  activePanel.value = null
+  error.value = ''
+}
+
+async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
+  if (busy.value) return false
   busy.value = true
   error.value = ''
   try {
     await action()
+    return true
   } catch (err) {
-    error.value = (err as Error).message || '操作失败，请重试'
+    error.value = (err as Error).message || fallback
+    return false
   } finally {
     busy.value = false
   }
 }
 
-async function submitSchedule() {
-  if (!current.value) return
+async function completeItem(item: Item) {
+  await run(() => store.completeItem(item.id), '完成事项失败，请重试')
+}
+
+async function toSomeday(item: Item) {
+  const ok = await run(() => store.moveToSomeday(item.id), '移到以后再说失败，请重试')
+  if (ok) activePanel.value = null
+}
+
+async function removeItem(item: Item) {
+  const ok = await run(() => store.dropItem(item.id), '删除事项失败，请重试')
+  if (ok) activePanel.value = null
+}
+
+function toProject(item: Item) {
+  if (busy.value) return
+  void router.push({
+    path: '/items/project/create',
+    query: { itemId: item.id, from: 'inbox' }
+  })
+}
+
+async function submitSchedule(item: Item) {
+  if (busy.value) return
   const ts = scheduleValue.value
   if (!Number.isFinite(ts)) {
     error.value = '请选择计划时间'
     return
   }
-  await runAction(() =>
-    store.scheduleItem(current.value!.id, ts, { isHardTime: scheduleHard.value })
+  const ok = await run(
+    () => store.scheduleItem(item.id, ts, { isHardTime: scheduleHard.value }),
+    '加入日程失败，请重试'
   )
+  if (ok) {
+    activePanel.value = null
+    error.value = ''
+  }
 }
 
-async function submitDelegate() {
-  if (!current.value) return
+async function submitDelegate(item: Item) {
+  if (busy.value) return
   const person = waitingFor.value.trim()
   if (!person) {
     error.value = '请填写跟进对象'
@@ -279,14 +268,27 @@ async function submitDelegate() {
     error.value = '请选择跟进时间'
     return
   }
-  await runAction(() => store.delegateItem(current.value!.id, person, ts))
+  const ok = await run(() => store.delegateItem(item.id, person, ts), '记下跟进失败，请重试')
+  if (ok) {
+    activePanel.value = null
+    error.value = ''
+  }
 }
 </script>
 
 <style scoped>
-.choice {
-  @apply flex min-h-[56px] w-full items-center rounded-xl border border-calm-300 bg-white px-4
-         text-left text-[17px] text-calm-900 transition-colors duration-200
-         active:border-primary-600 active:bg-primary-50 disabled:opacity-45;
+.action-chip {
+  @apply inline-flex min-h-[36px] items-center rounded-full border border-calm-200 bg-white px-3
+         text-[13px] leading-none text-calm-600 transition-colors duration-150
+         active:border-primary-300 active:bg-primary-50 active:text-primary-800
+         disabled:opacity-45;
+}
+
+.action-chip-active {
+  @apply border-primary-300 bg-primary-50 text-primary-800;
+}
+
+.action-chip-danger {
+  @apply text-clay-600 active:border-clay-200 active:bg-clay-50;
 }
 </style>

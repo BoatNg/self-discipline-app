@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 1. 为新增/修改的逻辑补单元测试（`src/__tests__/*.test.ts`）；修 bug 时补能复现问题的用例。
 2. 冒烟测试分两层，都必须做，不能互相替代：
-   - 自动化冒烟 `src/__tests__/app.smoke.test.ts` + `src/__tests__/items.smoke.test.ts`（`npm run test:smoke`）覆盖主流程（未登录 → 登录 → 首页 → 建任务 → 干预 → 结果 → 设置 → 退出）与事项管理（捕获浮层 → 收件箱向导 → 日程分组 → 项目创建/追问 → 委派改期 → 以后再说）；
+   - 自动化冒烟 `src/__tests__/app.smoke.test.ts` + `src/__tests__/items.smoke.test.ts`（`npm run test:smoke`）覆盖主流程（未登录 → 登录 → 首页 → 建任务 → 干预 → 结果 → 设置 → 退出）与事项管理（捕获浮层 → 收件箱列表 → 日程分组 → 项目多条下一步/追问 → 委派改期 → 以后再说）；
    - 真实浏览器冒烟：启动 `npm run dev` 后必须用真实浏览器操作页面（重定向、渲染、表单校验、无 console error），不能只跑 jsdom 就宣称冒烟通过。
 3. 交付前必须运行并全部通过：`npm run type-check`、`npm run test:single`、`npm run test:smoke`、`npm run build`。
 4. 不允许以「先写完代码、测试以后补」为由跳过；测试未运行或未通过时必须如实说明，不能声称完成。
@@ -42,9 +42,9 @@ Vue 3 + TypeScript PWA for impulse/urge management ("一念"). Mobile-first, Chi
 
 - `src/services/cloudData.ts` — cloud DB access layer: row↔model mapping, per-entity CRUD for habit tables and `fetchItemCloudData` for projects/items, clear-all across 6 tables.
 - `src/stores/useUrgeStore.ts` — in-memory mirror of habit-domain cloud data + all habit business logic (tasks, interventions, check-ins, streaks, calendar). All mutations async, write cloud first then memory; `loadFromCloud()`, `reset()`, `clearAllData()`.
-- `src/stores/useItemStore.ts` — v2.0.0 item domain: projects/items, invariants (`#next` 唯一、停滞 `stalledSince`、actionable 必带时间、waiting 必填跟进人/时间), inbox/someday/follow-up flows; all mutations cloud-first.
+- `src/stores/useItemStore.ts` — v2.0.0 item domain: projects/items, invariants (项目可有多个未完成下一步、失去全部下一步即停滞 `stalledSince`、actionable 必带时间、waiting 必填跟进人/时间), inbox/someday/follow-up flows; all mutations cloud-first.
 - `src/stores/useCloudStore.ts` — auth session + OTP login (`sendOtpCode` / `verifyOtpCode`) + `ensureDataLoaded()` orchestration (loads both urge & item stores, resets both on auth change).
-- Item UI: `/items` (日程/项目同页切换), `/items/inbox` 向导, `/items/someday`, `/items/project/create`, `/items/project/:id`; custom `src/components/ui/DateTimePicker.vue` (timestamp v-model, no native `datetime-local`), global `CaptureSheet.vue` (Enter saves, no button), shared `.field-input` / `.field-label` in `src/assets/main.css`.
+- Item UI: `/items` (日程/项目同页切换), `/items/inbox` 收件箱列表（行内操作）, `/items/someday`, `/items/project/create`, `/items/project/:id`; custom `src/components/ui/DateTimePicker.vue` (timestamp v-model, no native `datetime-local`), global `CaptureSheet.vue` (Enter saves, no button), shared `.field-input` / `.field-label` in `src/assets/main.css`.
 - `src/views/LoginView.vue` — phone/email OTP login page; router `beforeEach` forces login and loads cloud data.
 - `src/utils/notify.ts` — `notifyError(err, fallback)` broadcasts `app-error`; `App.vue` renders the global toast.
 - `src/utils/` — pure logic: streak calculation, week/month calendar generation, heatmap, task status.
