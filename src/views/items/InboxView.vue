@@ -4,7 +4,7 @@
       v-if="store.inboxCount === 0"
       art="clear"
       title="收件箱清空了"
-      hint="每条都有了去处，可以安心去做事"
+      hint="每条都有了去处"
     >
       <router-link to="/items" class="btn-primary">去日程</router-link>
     </EmptyState>

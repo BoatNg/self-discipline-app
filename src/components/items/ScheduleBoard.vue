@@ -4,7 +4,7 @@
       {{ reminderText }}
     </p>
 
-    <EmptyState v-if="isEmpty" title="日程是空的" hint="想到什么先记下来，处理过再排时间">
+    <EmptyState v-if="isEmpty" title="日程是空的" hint="先记一条，再定时间">
       <button type="button" class="btn-secondary" @click="openCapture()">记一条</button>
     </EmptyState>
 

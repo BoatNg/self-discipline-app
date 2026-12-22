@@ -4,7 +4,7 @@
       v-if="store.somedayItems.length === 0"
       art="dream"
       title="没有以后再说的事"
-      hint="想做但现在不做的事，可以先放在这里"
+      hint="想做的，先放这里"
     />
 
     <ul v-else class="divide-y divide-calm-200">

@@ -39,7 +39,7 @@
       v-if="index.stalled.length === 0 && index.active.length === 0"
       art="seed"
       :title="store.projects.length === 0 ? '还没有项目' : '没有推进中的项目'"
-      hint="两步以上才能完成的事，写清做到什么算完和下一个动作"
+      hint="两步以上的事，先写清怎样算完"
     />
 
     <button type="button" class="btn-secondary w-full" @click="openCreate">新建项目</button>

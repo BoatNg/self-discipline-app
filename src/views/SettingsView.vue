@@ -10,7 +10,7 @@
         v-if="store.tasks.length === 0"
         art="seed"
         title="还没有任务"
-        hint="把想养成或想戒掉的习惯写下来"
+        hint="写下想养成或戒掉的习惯"
       />
 
       <ul v-else class="divide-y divide-calm-200">

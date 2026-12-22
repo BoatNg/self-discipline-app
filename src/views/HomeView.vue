@@ -23,7 +23,7 @@
         v-if="sortedTasks.length === 0"
         art="seed"
         title="还没有任务"
-        hint="把想养成或想戒掉的习惯写下来，冲动时就有地方放"
+        hint="写下想养成或戒掉的习惯"
       >
         <button type="button" class="btn-primary" @click="goToCreateTask">新建任务</button>
       </EmptyState>
