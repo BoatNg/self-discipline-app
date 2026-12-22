@@ -1,8 +1,10 @@
 <template>
   <div>
-    <p v-if="store.somedayItems.length === 0" class="py-16 text-center text-[14px] text-calm-500">
-      没有以后再说的事
-    </p>
+    <EmptyState
+      v-if="store.somedayItems.length === 0"
+      title="没有以后再说的事"
+      hint="想做但现在不做的事，可以先放在这里"
+    />
 
     <ul v-else class="divide-y divide-calm-200">
       <li v-for="item in store.somedayItems" :key="item.id" class="pb-1 pt-4">
@@ -62,6 +64,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useItemStore } from '@/stores/useItemStore'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'

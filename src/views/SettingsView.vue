@@ -6,9 +6,12 @@
         <button type="button" class="btn-text" @click="goToTaskCreate">新建</button>
       </div>
 
-      <p v-if="store.tasks.length === 0" class="py-6 text-center text-[14px] text-calm-500">
-        还没有任务
-      </p>
+      <EmptyState
+        v-if="store.tasks.length === 0"
+        art="seed"
+        title="还没有任务"
+        hint="把想养成或想戒掉的习惯写下来"
+      />
 
       <ul v-else class="divide-y divide-calm-200">
         <li
@@ -156,6 +159,7 @@ import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
 import MilestoneBadge from '@/components/MilestoneBadge.vue'
 import ComfortBadge from '@/components/ComfortBadge.vue'
 import BaseSheet from '@/components/ui/BaseSheet.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 
 const router = useRouter()
 const store = useUrgeStore()

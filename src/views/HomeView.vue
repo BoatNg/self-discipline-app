@@ -19,9 +19,14 @@
         </button>
       </div>
 
-      <p v-if="sortedTasks.length === 0" class="py-10 text-center text-[14px] text-calm-500">
-        还没有任务
-      </p>
+      <EmptyState
+        v-if="sortedTasks.length === 0"
+        art="seed"
+        title="还没有任务"
+        hint="把想养成或想戒掉的习惯写下来，冲动时就有地方放"
+      >
+        <button type="button" class="btn-primary" @click="goToCreateTask">新建任务</button>
+      </EmptyState>
 
       <ul v-else class="divide-y divide-calm-200">
         <li
@@ -86,6 +91,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import WaveHero from '@/components/WaveHero.vue'
 import { notifyError } from '@/utils/notify'
 import { getTodayPeaks } from '@/utils/urgeWave'

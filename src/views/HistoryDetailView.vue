@@ -15,9 +15,10 @@
       </button>
     </div>
 
-    <p v-if="groups.length === 0" class="py-16 text-center text-[14px] text-calm-500">
-      {{ activeTab === 'urge' ? '还没有冲动记录' : '还没有打卡记录' }}
-    </p>
+    <EmptyState
+      v-if="groups.length === 0"
+      :title="activeTab === 'urge' ? '还没有冲动记录' : '还没有打卡记录'"
+    />
 
     <section v-for="group in groups" :key="group.label" class="mb-5">
       <h2 class="text-[14px] font-medium text-calm-500">{{ group.label }}</h2>
@@ -68,6 +69,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import { notifyError } from '@/utils/notify'
 import { formatClock } from '@/utils/scheduleGroups'

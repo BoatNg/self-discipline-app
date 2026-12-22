@@ -1,16 +1,21 @@
 <template>
   <div class="pt-2">
-    <div v-if="store.inboxCount === 0" class="py-16 text-center">
-      <p class="text-[20px] font-semibold text-calm-900">收件箱清空了</p>
-      <router-link to="/items" class="btn-primary mt-6">去日程</router-link>
-    </div>
+    <EmptyState
+      v-if="store.inboxCount === 0"
+      art="clear"
+      title="收件箱清空了"
+      hint="每条都有了去处，可以安心去做事"
+    >
+      <router-link to="/items" class="btn-primary">去日程</router-link>
+    </EmptyState>
 
-    <div v-else-if="!current" class="py-16 text-center">
-      <p class="text-[20px] font-semibold text-calm-900">
-        剩下的 {{ store.inboxCount }} 条先跳过了
-      </p>
-      <button type="button" class="btn-primary mt-6" @click="resumeSkipped">继续处理</button>
-    </div>
+    <EmptyState
+      v-else-if="!current"
+      :title="`剩下的 ${store.inboxCount} 条先跳过了`"
+      hint="想继续处理时再回来"
+    >
+      <button type="button" class="btn-primary" @click="resumeSkipped">继续处理</button>
+    </EmptyState>
 
     <!-- 一次一条，一屏一问 -->
     <section v-else>
@@ -171,6 +176,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useItemStore } from '@/stores/useItemStore'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'

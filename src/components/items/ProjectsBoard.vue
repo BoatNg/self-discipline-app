@@ -34,12 +34,12 @@
       </ul>
     </section>
 
-    <p
+    <EmptyState
       v-if="index.stalled.length === 0 && index.active.length === 0"
-      class="py-10 text-center text-[14px] text-calm-500"
-    >
-      {{ store.projects.length === 0 ? '还没有项目' : '没有推进中的项目' }}
-    </p>
+      art="seed"
+      :title="store.projects.length === 0 ? '还没有项目' : '没有推进中的项目'"
+      hint="两步以上才能完成的事，写清做到什么算完和下一个动作"
+    />
 
     <button type="button" class="btn-secondary w-full" @click="openCreate">新建项目</button>
 
@@ -82,6 +82,7 @@ import { useRouter } from 'vue-router'
 import { useItemStore } from '@/stores/useItemStore'
 import type { Item } from '@/types'
 import ChevronRight from '@/components/ui/ChevronRight.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import { useNow } from '@/composables/useNow'
 import { buildProjectIndex } from '@/utils/projectIndex'
 import { formatFullDateTime, formatMonthDay } from '@/utils/scheduleGroups'

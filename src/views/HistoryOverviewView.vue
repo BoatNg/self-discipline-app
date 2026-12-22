@@ -23,52 +23,57 @@
         </router-link>
       </div>
 
-      <p
+      <EmptyState
         v-if="selectedDay.entries.length === 0"
-        class="py-10 text-center text-[14px] text-calm-500"
-      >
-        这天没有安排
-      </p>
+        :title="selectedDay.isToday ? '今天还没有安排' : '这天没有安排'"
+      />
 
-      <ul v-else class="divide-y divide-calm-200">
-        <li
-          v-for="entry in selectedDay.entries"
-          :key="`${entry.kind}-${entry.id}`"
-          class="flex min-h-[56px] items-center gap-3 py-3"
-        >
-          <span class="state" :class="`is-${entry.state}`">
-            <svg
-              v-if="entry.state !== 'open'"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path :d="entry.state === 'done' ? 'm5 12.5 4.5 4.5L19 7.5' : 'M7 7l10 10M17 7 7 17'" />
-            </svg>
-            <span class="sr-only">{{ STATE_TEXT[entry.state] }}</span>
-          </span>
-          <p class="min-w-0 flex-1 break-words text-[16px] leading-snug text-calm-900">
-            {{ entry.title }}
-          </p>
-          <span
-            v-if="entry.time !== null"
-            class="shrink-0 text-[13px] tabular-nums text-calm-500"
-            >{{ formatClock(entry.time) }}</span
+      <section v-for="group in dayGroups" :key="group.key" class="mt-1">
+        <h3 class="text-[14px] font-medium text-calm-500">{{ group.label }}</h3>
+        <ul class="divide-y divide-calm-200">
+          <li
+            v-for="entry in group.entries"
+            :key="entry.id"
+            class="flex min-h-[56px] items-center gap-3 py-3"
           >
-        </li>
-      </ul>
+            <span class="state" :class="`is-${entry.state}`">
+              <svg
+                v-if="entry.state !== 'open'"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  :d="entry.state === 'done' ? 'm5 12.5 4.5 4.5L19 7.5' : 'M7 7l10 10M17 7 7 17'"
+                />
+              </svg>
+              <span class="sr-only">{{ STATE_TEXT[entry.state] }}</span>
+            </span>
+            <p class="min-w-0 flex-1 break-words text-[16px] leading-snug text-calm-900">
+              {{ entry.title }}
+            </p>
+            <span
+              v-if="entry.time !== null"
+              class="shrink-0 text-[13px] tabular-nums text-calm-500"
+            >
+              {{ formatClock(entry.time) }}
+            </span>
+          </li>
+        </ul>
+      </section>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import RecordCalendar from '@/components/RecordCalendar.vue'
 import WaveHero from '@/components/WaveHero.vue'
 import { useItemStore } from '@/stores/useItemStore'
@@ -109,6 +114,21 @@ const selectedLabel = computed(() => {
   const weekday = date.toLocaleDateString('zh-CN', { weekday: 'short' })
   return `${date.getMonth() + 1}月${date.getDate()}日 ${weekday}`
 })
+
+// 任务和事项分开列，免得事项被任务挤到看不见
+const dayGroups = computed(() =>
+  (
+    [
+      { key: 'task', label: '任务' },
+      { key: 'item', label: '事项' }
+    ] as const
+  )
+    .map((group) => ({
+      ...group,
+      entries: selectedDay.value?.entries.filter((entry) => entry.kind === group.key) ?? []
+    }))
+    .filter((group) => group.entries.length > 0)
+)
 
 const goToday = () => {
   month.value = firstOfMonth(new Date())

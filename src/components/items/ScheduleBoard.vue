@@ -4,7 +4,9 @@
       {{ reminderText }}
     </p>
 
-    <p v-if="isEmpty" class="py-10 text-center text-[14px] text-calm-500">日程是空的</p>
+    <EmptyState v-if="isEmpty" title="日程是空的" hint="想到什么先记下来，处理过再排时间">
+      <button type="button" class="btn-secondary" @click="openCapture()">记一条</button>
+    </EmptyState>
 
     <template v-else>
       <section v-for="group in groups" :key="group.key" class="mb-5">
@@ -42,9 +44,11 @@
 import { computed, ref } from 'vue'
 import { useItemStore } from '@/stores/useItemStore'
 import ScheduleEntryRow from '@/components/items/ScheduleEntryRow.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
 import ItemEditSheet from '@/components/items/ItemEditSheet.vue'
 import RescheduleModal from '@/components/items/RescheduleModal.vue'
 import { useNow } from '@/composables/useNow'
+import { openCapture } from '@/utils/capture'
 import {
   buildSchedule,
   formatMonthDay,

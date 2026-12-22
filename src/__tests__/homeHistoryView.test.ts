@@ -46,10 +46,13 @@ beforeEach(() => {
 })
 
 describe('首页', () => {
-  it('没有任务时只提示一句', () => {
-    const text = mountView(HomeView).text()
-    expect(text).toContain('还没有任务')
-    expect(text).toContain('今天还没有冲动')
+  it('没有任务时给出插画空状态和新建入口', () => {
+    const wrapper = mountView(HomeView)
+    expect(wrapper.text()).toContain('还没有任务')
+    expect(wrapper.text()).toContain('今天还没有冲动')
+    // 插画是装饰，对读屏隐藏
+    expect(wrapper.find('svg[aria-hidden="true"]').exists()).toBe(true)
+    expect(wrapper.findAll('button').some((b) => b.text() === '新建任务')).toBe(true)
   })
 
   it('按类型给出打卡 / 干预按钮，未开始的任务没有操作', () => {
@@ -123,5 +126,35 @@ describe('记录页月历', () => {
     await other.trigger('click')
     expect(other.attributes('aria-pressed')).toBe('true')
     expect(wrapper.find('h2').text()).toContain(`${other.text()}日`)
+  })
+  it('任务和事项分成两组，事项排在任务后面', () => {
+    useUrgeStore().tasks = [task({})]
+    useItemStore().items = [
+      {
+        id: 'i',
+        content: '交报告',
+        status: 'actionable',
+        projectId: null,
+        scheduledAt: midnight(0) + DAY / 2,
+        isHardTime: false,
+        waitingFor: null,
+        followUpAt: null,
+        createdAt: 1,
+        completedAt: null
+      }
+    ]
+    const wrapper = mountView(HistoryOverviewView)
+    expect(wrapper.findAll('h3').map((el) => el.text())).toEqual(['任务', '事项'])
+    const text = wrapper.text()
+    expect(text.indexOf('读书')).toBeLessThan(text.indexOf('交报告'))
+  })
+
+  it('某天没有安排时显示空状态，今天另给一句', async () => {
+    const wrapper = mountView(HistoryOverviewView)
+    expect(wrapper.text()).toContain('今天还没有安排')
+    expect(wrapper.findAll('h3')).toHaveLength(0)
+
+    await wrapper.find('[aria-label="上个月"]').trigger('click')
+    expect(wrapper.text()).toContain('这天没有安排')
   })
 })
