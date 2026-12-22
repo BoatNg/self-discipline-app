@@ -343,6 +343,86 @@ export const useItemStore = defineStore('items', () => {
     return { needsFollowUp, projectId: needsFollowUp ? project.id : null }
   }
 
+  /**
+   * 取消完成：把已完成事项恢复到未完成（待办）状态。
+   * - 原来在等别人（waitingFor + followUpAt 都在）→ 恢复 waiting，否则恢复 actionable
+   * - 没有计划时间的 → 用完成时间兜底，保证回到同一天记录
+   * - 所属项目若已归档 → 重新打开；已停滞 → 清除停滞
+   */
+  async function uncompleteItem(id: string): Promise<void> {
+    const item = getItem(id)
+    if (!item) throw new Error('事项不存在')
+    if (item.status !== 'done') throw new Error('只有已完成的事项可以取消完成')
+
+    const restoredStatus: 'waiting' | 'actionable' =
+      item.waitingFor && item.followUpAt !== null ? 'waiting' : 'actionable'
+    const restoredScheduledAt =
+      restoredStatus === 'actionable'
+        ? (item.scheduledAt ?? item.completedAt ?? Date.now())
+        : item.scheduledAt
+
+    const project = item.projectId ? getProject(item.projectId) : undefined
+    let projectChange: {
+      project: Project
+      patch: ProjectPatch
+      rollback: ProjectPatch
+    } | null = null
+    if (project) {
+      const patch: ProjectPatch = {}
+      if (project.archived) {
+        patch.archived = false
+        patch.completedAt = null
+        patch.stalledSince = null
+      } else if (project.stalledSince !== null) {
+        patch.stalledSince = null
+      }
+      if (Object.keys(patch).length > 0) {
+        projectChange = {
+          project,
+          patch,
+          rollback: {
+            archived: project.archived,
+            completedAt: project.completedAt,
+            stalledSince: project.stalledSince
+          }
+        }
+      }
+    }
+
+    if (projectChange) {
+      await updateProjectRow(projectChange.project.id, projectChange.patch)
+    }
+    try {
+      await updateItemRow(id, {
+        status: restoredStatus,
+        completedAt: null,
+        scheduledAt: restoredScheduledAt
+      })
+    } catch (err) {
+      if (projectChange) {
+        await updateProjectRow(projectChange.project.id, projectChange.rollback).catch(
+          () => undefined
+        )
+      }
+      throw err
+    }
+
+    item.status = restoredStatus
+    item.completedAt = null
+    item.scheduledAt = restoredScheduledAt
+    if (projectChange) {
+      if (projectChange.patch.archived !== undefined) {
+        projectChange.project.archived = projectChange.patch.archived
+      }
+      if (projectChange.patch.completedAt !== undefined) {
+        projectChange.project.completedAt = projectChange.patch.completedAt
+      }
+      if (projectChange.patch.stalledSince !== undefined) {
+        projectChange.project.stalledSince = projectChange.patch.stalledSince
+      }
+    }
+  }
+
   // ============ 项目 ============
 
   /** 新建项目：完成的样子必填 + 下一个动作必填且带时间 */
@@ -659,6 +739,7 @@ export const useItemStore = defineStore('items', () => {
     delegateItem,
     rescheduleWaiting,
     completeItem,
+    uncompleteItem,
     createProject,
     createProjectFromItem,
     addNextAction,

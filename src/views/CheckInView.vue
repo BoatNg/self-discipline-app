@@ -66,8 +66,44 @@
         <p v-if="task && taskPhase !== 'UPCOMING'" class="mt-5 text-[16px] tabular-nums">
           {{ progressText }}
         </p>
+
+        <button
+          v-if="canCancelTodayCheckIn"
+          type="button"
+          class="mt-1 inline-flex min-h-[44px] items-center px-3 text-[13px] text-primary-200 active:text-white"
+          @click="cancelSheetOpen = true"
+        >
+          取消今日打卡
+        </button>
       </div>
     </WaveHero>
+
+    <BaseSheet
+      v-if="cancelSheetOpen"
+      label="取消打卡"
+      title="取消今天的打卡？"
+      @close="cancelSheetOpen = false"
+    >
+      <p class="text-[14px] leading-relaxed text-calm-500">取消后今天会回到未打卡状态。</p>
+      <div class="mt-4 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          class="btn-secondary"
+          :disabled="canceling"
+          @click="cancelSheetOpen = false"
+        >
+          再想想
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          :disabled="canceling"
+          @click="cancelTodayCheckIn"
+        >
+          {{ canceling ? '取消中...' : '确认取消' }}
+        </button>
+      </div>
+    </BaseSheet>
 
     <section v-if="recentCheckIns.length > 0" class="pt-3">
       <h3 class="text-[14px] font-medium text-calm-500">最近打卡</h3>
@@ -93,8 +129,10 @@ import { notifyError } from '@/utils/notify'
 import type { Task } from '@/types'
 import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
 import MilestoneBadge from '@/components/MilestoneBadge.vue'
+import BaseSheet from '@/components/ui/BaseSheet.vue'
 import WaveHero from '@/components/WaveHero.vue'
 import ComfortBadge from '@/components/ComfortBadge.vue'
+import { generateDateKey } from '@/utils/streakCalculator'
 
 const route = useRoute()
 const store = useUrgeStore()
@@ -167,6 +205,39 @@ const checkInHistory = computed(() => {
 const recentCheckIns = computed(() => {
   return [...checkInHistory.value].sort((a, b) => b.timestamp - a.timestamp).slice(0, 5)
 })
+
+const cancelSheetOpen = ref(false)
+const canceling = ref(false)
+
+// 只有「修」类任务当天成功打卡后可以取消打卡
+const canCancelTodayCheckIn = computed(() => {
+  return (
+    !!task.value &&
+    taskPhase.value === 'ACTIVE' &&
+    task.value.type === 'DO_WANT' &&
+    hasCheckedInToday.value
+  )
+})
+
+const cancelTodayCheckIn = async () => {
+  if (!task.value || canceling.value) return
+  const todayKey = generateDateKey(new Date())
+  const records = checkInHistory.value.filter(
+    (record) => record.isCompleted && record.dateKey === todayKey
+  )
+  canceling.value = true
+  try {
+    for (const record of records) {
+      await store.deleteCheckInRecord(record.id)
+    }
+    cancelSheetOpen.value = false
+    showCheckInBurst.value = false
+  } catch (err) {
+    notifyError(err, '取消打卡失败，请稍后重试')
+  } finally {
+    canceling.value = false
+  }
+}
 
 const currentStreak = computed(() => {
   if (!task.value) return 0

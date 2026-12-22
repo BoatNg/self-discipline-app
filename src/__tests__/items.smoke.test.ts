@@ -846,6 +846,96 @@ describe('日程编辑与设置清空（含事项域）', () => {
     })
   })
 
+  it('记录页标出事项状态，并可直接删除今天的事项', async () => {
+    db.seed('items', [
+      {
+        id: 'i-done',
+        owner_id: 'user-1',
+        content: '搞卫生',
+        status: 'done',
+        project_id: null,
+        scheduled_at: todayAt(0, 30),
+        is_hard_time: false,
+        waiting_for: null,
+        follow_up_at: null,
+        created_at: Date.now() - DAY,
+        completed_at: todayAt(20, 21)
+      },
+      {
+        id: 'i-open',
+        owner_id: 'user-1',
+        content: '交报告',
+        status: 'actionable',
+        project_id: null,
+        scheduled_at: todayAt(23, 0),
+        is_hard_time: false,
+        waiting_for: null,
+        follow_up_at: null,
+        created_at: Date.now() - 3600_000,
+        completed_at: null
+      }
+    ])
+
+    await mountAppSignedIn('/history')
+    await waitText('搞卫生')
+    await waitText('已完成')
+    await waitText('交报告')
+    await waitText('待完成')
+
+    // 取消完成也要二次确认；取消操作后仍保持已完成
+    await wrapper!.find('button[aria-label="取消完成：搞卫生"]').trigger('click')
+    await waitPresent('button[aria-label="确认取消完成：搞卫生"]')
+    await wrapper!.find('button[aria-label="保留完成：搞卫生"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper!.find('button[aria-label="确认取消完成：搞卫生"]').exists()).toBe(false)
+    }, WAIT)
+    expect(db.rows('items').find((r) => r.id === 'i-done')).toMatchObject({ status: 'done' })
+
+    // 确认取消完成 → 回到待完成
+    await wrapper!.find('button[aria-label="取消完成：搞卫生"]').trigger('click')
+    await wrapper!.find('button[aria-label="确认取消完成：搞卫生"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.id === 'i-done')).toMatchObject({
+        status: 'actionable',
+        completed_at: null
+      })
+    }, WAIT)
+    await vi.waitFor(() => {
+      expect(wrapper!.text()).not.toContain('已完成')
+    }, WAIT)
+    expect(wrapper!.text()).toContain('搞卫生')
+    expect(wrapper!.text()).toContain('待完成')
+
+    // 点删除先进入二次确认；取消不会改动数据
+    await wrapper!.find('button[aria-label="删除事项：搞卫生"]').trigger('click')
+    await waitPresent('button[aria-label="确认删除：搞卫生"]')
+    expect(wrapper!.find('button[aria-label="取消删除：搞卫生"]').exists()).toBe(true)
+    await wrapper!.find('button[aria-label="取消删除：搞卫生"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper!.find('button[aria-label="确认删除：搞卫生"]').exists()).toBe(false)
+    }, WAIT)
+    expect(db.rows('items').find((r) => r.id === 'i-done')).toMatchObject({ status: 'actionable' })
+    expect(wrapper!.text()).toContain('搞卫生')
+
+    // 再次删除并确认 → 标记 dropped 并从当天列表移除
+    await wrapper!.find('button[aria-label="删除事项：搞卫生"]').trigger('click')
+    await wrapper!.find('button[aria-label="确认删除：搞卫生"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.id === 'i-done')).toMatchObject({ status: 'dropped' })
+    }, WAIT)
+    await vi.waitFor(() => {
+      expect(wrapper!.text()).not.toContain('搞卫生')
+    }, WAIT)
+    expect(wrapper!.text()).toContain('交报告')
+
+    await wrapper!.find('button[aria-label="删除事项：交报告"]').trigger('click')
+    await wrapper!.find('button[aria-label="确认删除：交报告"]').trigger('click')
+    await vi.waitFor(() => {
+      expect(db.rows('items').find((r) => r.id === 'i-open')).toMatchObject({ status: 'dropped' })
+    }, WAIT)
+    await waitText('今天还没有安排')
+  })
+
   it('设置页显示事项数量，清除数据同时清空 projects 与 items', async () => {
     db.seed('projects', [
       {

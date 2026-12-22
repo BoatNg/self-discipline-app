@@ -192,6 +192,35 @@ describe('打卡页', () => {
     expect(wrapper!.text()).toContain('1 / 10 天')
   })
 
+  it('打卡后可通过确认弹窗取消今日打卡', async () => {
+    useUrgeStore().tasks = [task()]
+    await mountAt(CheckInView, '/checkin/1')
+    await flushPromises()
+    await wrapper!.find('.check-in').trigger('click')
+    await flushPromises()
+    expect(db.rows('check_in_records')).toHaveLength(1)
+
+    const bodyButton = (text: string) =>
+      Array.from(document.body.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes(text)
+      ) as HTMLButtonElement
+
+    await wrapper!.findAll('button').find((b) => b.text().includes('取消今日打卡'))!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('取消今天的打卡？')
+    // 点「再想想」保留记录
+    bodyButton('再想想').click()
+    await flushPromises()
+    expect(db.rows('check_in_records')).toHaveLength(1)
+
+    await wrapper!.findAll('button').find((b) => b.text().includes('取消今日打卡'))!.trigger('click')
+    await flushPromises()
+    bodyButton('确认取消').click()
+    await flushPromises()
+    expect(db.rows('check_in_records')).toHaveLength(0)
+    expect(wrapper!.find('.check-in').text()).toBe('打卡')
+  })
+
   it('未开始的任务显示开始日期，不能打卡', async () => {
     useUrgeStore().tasks = [task({ startDate: midnight(2) })]
     await mountAt(CheckInView, '/checkin/1')

@@ -157,4 +157,59 @@ describe('记录页月历', () => {
     await wrapper.find('[aria-label="上个月"]').trigger('click')
     expect(wrapper.text()).toContain('这天没有安排')
   })
+
+  it('事项标出已完成 / 待完成，并提供行内删除入口', () => {
+    useItemStore().items = [
+      {
+        id: 'i-done',
+        content: '搞卫生',
+        status: 'done',
+        projectId: null,
+        scheduledAt: midnight(0) + 1000,
+        isHardTime: false,
+        waitingFor: null,
+        followUpAt: null,
+        createdAt: 1,
+        completedAt: midnight(0) + DAY / 2
+      },
+      {
+        id: 'i-open',
+        content: '交报告',
+        status: 'actionable',
+        projectId: null,
+        scheduledAt: midnight(0) + DAY / 2 + 1000,
+        isHardTime: false,
+        waitingFor: null,
+        followUpAt: null,
+        createdAt: 1,
+        completedAt: null
+      }
+    ]
+    const wrapper = mountView(HistoryOverviewView)
+    const text = wrapper.text()
+    expect(text).toContain('搞卫生')
+    expect(text).toContain('已完成')
+    expect(text).toContain('交报告')
+    expect(text).toContain('待完成')
+    expect(wrapper.find('button[aria-label="取消完成：搞卫生"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="取消完成：交报告"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="删除事项：搞卫生"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="删除事项：交报告"]').exists()).toBe(true)
+  })
+
+  it('打卡类任务当天有成功打卡时显示取消打卡入口；克类任务没有', () => {
+    const now = new Date()
+    const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`
+    const store = useUrgeStore()
+    store.tasks = [task({ id: '1', name: '读书', type: 'DO_WANT' }), task({ id: '2', name: '不刷手机', type: 'DONT_WANT' })]
+    store.checkInRecords = [
+      { id: 'c1', taskId: '1', timestamp: Date.now(), isCompleted: true, dateKey }
+    ]
+    const wrapper = mountView(HistoryOverviewView)
+    expect(wrapper.text()).toContain('已完成')
+    expect(wrapper.find('button[aria-label="取消打卡：读书"]').exists()).toBe(true)
+    expect(wrapper.find('button[aria-label="取消打卡：不刷手机"]').exists()).toBe(false)
+  })
 })

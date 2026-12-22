@@ -878,3 +878,107 @@ describe('编辑日程条目（内容 / 时间 / 归属）', () => {
     expect(store.getItem(nextItem.id)).toMatchObject({ status: 'someday', projectId: null })
   })
 })
+
+describe('取消完成（撤销事项的完成状态）', () => {
+  it('普通事项恢复为 actionable，保留原计划时间并清空完成时间', async () => {
+    const store = useItemStore()
+    const item = await store.captureToInbox('寄快递')
+    await store.scheduleItem(item.id, T)
+    await store.completeItem(item.id)
+    expect(store.getItem(item.id)?.status).toBe('done')
+
+    await store.uncompleteItem(item.id)
+
+    expect(store.getItem(item.id)).toMatchObject({
+      status: 'actionable',
+      completedAt: null,
+      scheduledAt: T
+    })
+    expect(db.rows('items')[0]).toMatchObject({
+      status: 'actionable',
+      completed_at: null,
+      scheduled_at: T
+    })
+  })
+
+  it('委派事项恢复为 waiting；没有计划时间的事项用完成时间兜底', async () => {
+    const store = useItemStore()
+    const waiting = await store.captureToInbox('等张三的材料')
+    await store.delegateItem(waiting.id, '张三', T)
+    await store.completeItem(waiting.id)
+    await store.uncompleteItem(waiting.id)
+    expect(store.getItem(waiting.id)).toMatchObject({
+      status: 'waiting',
+      waitingFor: '张三',
+      followUpAt: T,
+      completedAt: null
+    })
+
+    const inboxDone = await store.captureToInbox('回一条消息')
+    await store.completeItem(inboxDone.id)
+    await store.uncompleteItem(inboxDone.id)
+    const restored = store.getItem(inboxDone.id)!
+    expect(restored.status).toBe('actionable')
+    expect(restored.completedAt).toBeNull()
+    expect(restored.scheduledAt).toBeTypeOf('number')
+    expect(db.rows('items').find((r) => r.id === inboxDone.id)).toMatchObject({
+      status: 'actionable',
+      scheduled_at: restored.scheduledAt
+    })
+  })
+
+  it('取消完成会清除项目停滞；已归档项目会重新打开', async () => {
+    const store = useItemStore()
+    const project = await store.createProject({
+      title: '办房产证',
+      outcome: '拿到房产证',
+      nextAction: { content: '拿户口本照片', scheduledAt: T }
+    })
+    const item = store.getProjectOpenItems(project.id)[0]
+
+    await store.completeItem(item.id)
+    await store.markProjectStalled(project.id)
+    await store.uncompleteItem(item.id)
+    expect(store.getProject(project.id)?.stalledSince).toBeNull()
+    expect(db.rows('projects')[0].stalled_since).toBeNull()
+    expect(store.getProjectOpenItems(project.id).map((i) => i.id)).toEqual([item.id])
+
+    await store.completeItem(item.id)
+    await store.completeProject(project.id)
+    expect(store.getProject(project.id)?.archived).toBe(true)
+
+    await store.uncompleteItem(item.id)
+    expect(store.getProject(project.id)).toMatchObject({
+      archived: false,
+      completedAt: null,
+      stalledSince: null
+    })
+    expect(db.rows('projects')[0]).toMatchObject({
+      archived: false,
+      completed_at: null,
+      stalled_since: null
+    })
+  })
+
+  it('非已完成事项拒绝取消完成；写库失败时回滚项目改动', async () => {
+    const store = useItemStore()
+    const item = await store.captureToInbox('还没做')
+    await store.scheduleItem(item.id, T)
+    await expect(store.uncompleteItem(item.id)).rejects.toThrow('只有已完成的事项可以取消完成')
+
+    const project = await store.createProject({
+      title: '换房',
+      outcome: '拿证',
+      nextAction: { content: '看房', scheduledAt: T }
+    })
+    const nextItem = store.getProjectOpenItems(project.id)[0]
+    await store.completeItem(nextItem.id)
+    await store.completeProject(project.id)
+
+    db.tableErrors.items = { code: '42501', message: 'permission denied' }
+    await expect(store.uncompleteItem(nextItem.id)).rejects.toThrow('没有权限操作这条云端数据')
+    expect(store.getProject(project.id)).toMatchObject({ archived: true })
+    expect(store.getItem(nextItem.id)?.status).toBe('done')
+    expect(db.rows('projects')[0].archived).toBe(true)
+  })
+})

@@ -7,7 +7,7 @@
         :selected-key="selectedKey"
         @move="moveMonth"
         @today="goToday"
-        @select="selectedKey = $event"
+        @select="selectDay"
       />
     </WaveHero>
 
@@ -34,7 +34,7 @@
           <li
             v-for="entry in group.entries"
             :key="entry.id"
-            class="flex min-h-[56px] items-center gap-3 py-3"
+            class="flex min-h-[56px] items-center gap-3 py-2.5"
           >
             <span class="state" :class="`is-${entry.state}`">
               <svg
@@ -55,15 +55,71 @@
               </svg>
               <span class="sr-only">{{ STATE_TEXT[entry.state] }}</span>
             </span>
-            <p class="min-w-0 flex-1 break-words text-[16px] leading-snug text-calm-900">
-              {{ entry.title }}
-            </p>
-            <span
-              v-if="entry.time !== null"
-              class="shrink-0 text-[13px] tabular-nums text-calm-500"
-            >
-              {{ formatClock(entry.time) }}
-            </span>
+            <div class="min-w-0 flex-1">
+              <p class="break-words text-[16px] leading-snug text-calm-900">
+                {{ entry.title }}
+              </p>
+              <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-none">
+                <span v-if="entry.time !== null" class="tabular-nums text-calm-500">
+                  {{ formatClock(entry.time) }}
+                </span>
+                <span v-if="entry.time !== null" class="text-calm-300" aria-hidden="true">·</span>
+                <span :class="STATE_CLASS[entry.state]">{{ STATE_TEXT[entry.state] }}</span>
+              </p>
+            </div>
+
+            <template v-if="pending && pending.key === entryKey(entry)">
+              <div class="flex shrink-0 items-center">
+                <button
+                  type="button"
+                  class="-ml-1 flex min-h-[44px] items-center px-1.5 text-[13px] text-calm-500 disabled:opacity-45"
+                  :aria-label="`${ACTION_LABELS[pending.action].cancelLabel}：${entry.title}`"
+                  :disabled="workingId === entry.id"
+                  @click="cancelConfirm"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  class="flex min-h-[44px] items-center px-1.5 text-[13px] font-medium text-clay-600 disabled:opacity-45"
+                  :aria-label="`${ACTION_LABELS[pending.action].confirmLabel}：${entry.title}`"
+                  :disabled="workingId === entry.id"
+                  @click="confirmAction(entry)"
+                >
+                  确认
+                </button>
+              </div>
+            </template>
+
+            <div v-else class="flex shrink-0 items-center">
+              <button
+                v-if="entry.kind === 'item' && entry.state === 'done'"
+                type="button"
+                class="flex min-h-[44px] items-center px-1.5 text-[13px] text-primary-700"
+                :aria-label="`取消完成：${entry.title}`"
+                @click="startConfirm(entry, 'uncomplete')"
+              >
+                取消完成
+              </button>
+              <button
+                v-if="isCancelableCheckIn(entry)"
+                type="button"
+                class="flex min-h-[44px] items-center px-1.5 text-[13px] text-primary-700"
+                :aria-label="`取消打卡：${entry.title}`"
+                @click="startConfirm(entry, 'cancelCheckin')"
+              >
+                取消打卡
+              </button>
+              <button
+                v-if="entry.kind === 'item'"
+                type="button"
+                class="-mr-2 flex min-h-[44px] items-center px-2 text-[13px] text-calm-400 active:text-clay-600"
+                :aria-label="`删除事项：${entry.title}`"
+                @click="startConfirm(entry, 'delete')"
+              >
+                删除
+              </button>
+            </div>
           </li>
         </ul>
       </section>
@@ -78,14 +134,38 @@ import RecordCalendar from '@/components/RecordCalendar.vue'
 import WaveHero from '@/components/WaveHero.vue'
 import { useItemStore } from '@/stores/useItemStore'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import { buildMonthRecords, type DayEntryState } from '@/utils/dayRecords'
+import { buildMonthRecords, type DayEntry, type DayEntryState } from '@/utils/dayRecords'
 import { formatClock } from '@/utils/scheduleGroups'
 import { generateDateKey } from '@/utils/streakCalculator'
+import { notifyError } from '@/utils/notify'
 
 const STATE_TEXT: Record<DayEntryState, string> = {
   done: '已完成',
   missed: '未完成',
   open: '待完成'
+}
+
+const STATE_CLASS: Record<DayEntryState, string> = {
+  done: 'font-medium text-primary-700',
+  missed: 'text-clay-600',
+  open: 'text-calm-500'
+}
+
+type ConfirmAction = 'delete' | 'uncomplete' | 'cancelCheckin'
+
+interface PendingConfirm {
+  key: string
+  action: ConfirmAction
+  title: string
+}
+
+const ACTION_LABELS: Record<
+  ConfirmAction,
+  { confirmLabel: string; cancelLabel: string }
+> = {
+  delete: { confirmLabel: '确认删除', cancelLabel: '取消删除' },
+  uncomplete: { confirmLabel: '确认取消完成', cancelLabel: '保留完成' },
+  cancelCheckin: { confirmLabel: '确认取消打卡', cancelLabel: '保留打卡' }
 }
 
 const store = useUrgeStore()
@@ -96,6 +176,8 @@ const firstOfMonth = (date: Date, offset = 0) =>
 
 const month = ref(firstOfMonth(new Date()))
 const selectedKey = ref(generateDateKey(new Date()))
+const pending = ref<PendingConfirm | null>(null)
+const workingId = ref<string | null>(null)
 
 const days = computed(() =>
   buildMonthRecords(month.value, {
@@ -131,8 +213,78 @@ const dayGroups = computed(() =>
 )
 
 const goToday = () => {
+  pending.value = null
   month.value = firstOfMonth(new Date())
   selectedKey.value = generateDateKey(new Date())
+}
+
+const entryKey = (entry: DayEntry) => `${entry.kind}:${entry.id}`
+
+// 记录页只展示状态，同时提供撤销入口：事项可取消完成 / 删除，打卡任务可取消当天打卡
+// 所有改动都需行内二次确认，避免误触
+const startConfirm = (entry: DayEntry, action: ConfirmAction) => {
+  pending.value = {
+    key: entryKey(entry),
+    action,
+    title: entry.title
+  }
+}
+
+const cancelConfirm = () => {
+  if (workingId.value) return
+  pending.value = null
+}
+
+const selectDay = (key: string) => {
+  pending.value = null
+  selectedKey.value = key
+}
+
+/** DO_WANT 任务在当天有成功打卡记录时才允许取消打卡（克类任务由冲动记录推导，不可手动取消） */
+const isCancelableCheckIn = (entry: DayEntry): boolean => {
+  if (entry.kind !== 'task' || entry.state !== 'done') return false
+  const task = store.tasks.find((item) => item.id === entry.id)
+  if (!task || task.type !== 'DO_WANT') return false
+  return store.checkInRecords.some(
+    (record) =>
+      record.taskId === entry.id &&
+      record.isCompleted &&
+      generateDateKey(new Date(record.timestamp)) === selectedKey.value
+  )
+}
+
+const confirmAction = async (entry: DayEntry) => {
+  const current = pending.value
+  if (!current || current.key !== entryKey(entry) || workingId.value) return
+  workingId.value = entry.id
+  try {
+    if (current.action === 'delete') {
+      await itemStore.dropItem(entry.id)
+    } else if (current.action === 'uncomplete') {
+      await itemStore.uncompleteItem(entry.id)
+    } else {
+      const records = store.checkInRecords.filter(
+        (record) =>
+          record.taskId === entry.id &&
+          record.isCompleted &&
+          generateDateKey(new Date(record.timestamp)) === selectedKey.value
+      )
+      for (const record of records) {
+        await store.deleteCheckInRecord(record.id)
+      }
+    }
+    pending.value = null
+  } catch (err) {
+    const fallback =
+      current.action === 'delete'
+        ? '删除事项失败，请稍后重试'
+        : current.action === 'uncomplete'
+          ? '取消完成失败，请稍后重试'
+          : '取消打卡失败，请稍后重试'
+    notifyError(err, fallback)
+  } finally {
+    workingId.value = null
+  }
 }
 
 // 翻到本月选中今天，翻到其他月份选中 1 号，下方列表始终有对应的一天
@@ -143,6 +295,7 @@ const moveMonth = (offset: number) => {
     return
   }
   month.value = next
+  pending.value = null
   selectedKey.value = generateDateKey(next)
 }
 </script>
