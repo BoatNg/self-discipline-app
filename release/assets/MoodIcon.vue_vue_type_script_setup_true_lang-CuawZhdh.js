@@ -1,1 +1,0 @@
-import{d as a,a as o,q as t,t as s,o as l}from"./index-CMRr6G3g.js";const d=a({__name:"MoodIcon",props:{mood:{},size:{default:18}},setup(e){const n={calm:"🍃",happy:"💃",gentle:"🌸",neutral:"⛅",anxious:"🌀",sad:"🌧️",angry:"🔥"};return(r,c)=>(l(),o("span",{class:"select-none leading-none",style:t({fontSize:`${e.size}px`}),"aria-hidden":"true"},s(n[e.mood]??""),5))}});export{d as _};
