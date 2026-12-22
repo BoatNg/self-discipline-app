@@ -8,7 +8,7 @@
           <button type="button" class="row-link" @click="openProject(entry.project.id)">
             <span class="min-w-0 truncate">{{ entry.project.title }}</span>
             <span class="shrink-0 text-[14px] tabular-nums text-clay-600">
-              已停滞 {{ entry.stalledDays }} 天
+              {{ entry.stalledDays > 0 ? `已停滞 ${entry.stalledDays} 天` : '刚刚停滞' }}
             </span>
           </button>
         </li>

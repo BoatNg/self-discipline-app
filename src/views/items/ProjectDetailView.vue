@@ -16,7 +16,13 @@
           class="flex items-center gap-1.5 text-[14px] font-medium"
           :class="isStalled ? 'text-clay-600' : 'text-calm-500'"
         >
-          <span>{{ isStalled ? `已停滞 ${stalledDays} 天` : '下一步' }}</span>
+          <span>{{
+            isStalled
+              ? stalledDays > 0
+                ? `已停滞 ${stalledDays} 天`
+                : '刚刚停滞'
+              : '下一步'
+          }}</span>
           <span
             v-if="!isStalled && openItems.length > 0"
             class="tabular-nums text-calm-400"
@@ -107,7 +113,7 @@
             class="btn-primary mt-3 min-h-[52px] w-full"
             @click="openNextForm"
           >
-            补一个下一步
+            添加下一步
           </button>
           <button
             v-else-if="!hasPendingFollowUp"

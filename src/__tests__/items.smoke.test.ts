@@ -726,7 +726,7 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     await newProjectCard!.trigger('click')
     await waitPath('/items/project/p-new')
     await waitText('已停滞 2 天')
-    await findButton('补一个下一步').trigger('click')
+    await findButton('添加下一步').trigger('click')
     const detailNextAt = tomorrowAt(11, 0)
     await wrapper!.find('#detail-next-content').setValue('列材料清单')
     await pickDateTime('#detail-next-time', detailNextAt)
