@@ -67,6 +67,47 @@ describe('buildMonthRecords', () => {
     expect(days[18].entries).toHaveLength(0)
   })
 
+  it('克类任务：今天无记录为待完成，过去无记录才算完成，今天复发算未完成', () => {
+    const dontWant = task({ id: 'd1', type: 'DONT_WANT', startDate: at(20), endDate: at(31) })
+    const noLogs = build({ tasks: [dontWant] })
+    expect([19, 20, 21, 22].map((i) => noLogs[i].entries[0].state)).toEqual([
+      'done',
+      'done',
+      'open',
+      'open'
+    ])
+
+    const relapsed = build({
+      tasks: [dontWant],
+      urgeLogs: [
+        {
+          id: 'u1',
+          timestamp: at(22, 10),
+          taskId: 'd1',
+          assignedIntervention: 'BREATHE',
+          isCompleted: true,
+          outcome: 'relapsed'
+        }
+      ]
+    })
+    expect(relapsed[21].entries[0].state).toBe('missed')
+
+    const resisted = build({
+      tasks: [dontWant],
+      urgeLogs: [
+        {
+          id: 'u2',
+          timestamp: at(22, 11),
+          taskId: 'd1',
+          assignedIntervention: 'BREATHE',
+          isCompleted: true,
+          outcome: 'resisted'
+        }
+      ]
+    })
+    expect(resisted[21].entries[0].state).toBe('done')
+  })
+
   it('事项归日：完成看完成时间，委派看跟进时间，过期未做算未完成', () => {
     const days = build({
       items: [

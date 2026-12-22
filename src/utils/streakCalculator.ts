@@ -100,10 +100,10 @@ export function calculateTaskDayStatus(
       return hasRelapse ? 'FAILURE' : 'SUCCESS'
     }
 
-    // 无冲动记录：过去/今天 → 成功，未来 → 未进行
+    // 无冲动记录：今天还没过完 → 待完成；过去无记录 → 守住（成功）；未来 → 未进行
     const timeState = getTimeState(date, referenceDate)
-    if (timeState === 'FUTURE') return 'PENDING'
-    return 'SUCCESS'
+    if (timeState === 'PAST') return 'SUCCESS'
+    return 'PENDING'
   }
 
   // 走到这里仅剩 DO_WANT（修）无记录的情况
