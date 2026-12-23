@@ -166,7 +166,9 @@ const pickDateTime = async (triggerSelector: string, targetTs: number, inBody = 
     const viewIndex = Number(panel.dataset.year) * 12 + (Number(panel.dataset.month) - 1)
     if (viewIndex === targetMonthIndex) break
     const navLabel = viewIndex < targetMonthIndex ? '下个月' : '上个月'
-    const navBtn = panel.querySelector(`button[aria-label="${navLabel}"]`) as HTMLButtonElement | null
+    const navBtn = panel.querySelector(
+      `button[aria-label="${navLabel}"]`
+    ) as HTMLButtonElement | null
     if (!navBtn) throw new Error(`找不到月份导航按钮 ${navLabel}`)
     navBtn.click()
     await nextTick()
@@ -284,7 +286,10 @@ describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读
       wrapper!.findAll('li').find((li) => li.text().includes(content))!
 
     // 买猫粮：行内「定时间」展开面板 → 加入日程
-    await rowOf('买猫粮').findAll('button').find((b) => b.text().trim() === '定时间')!.trigger('click')
+    await rowOf('买猫粮')
+      .findAll('button')
+      .find((b) => b.text().trim() === '定时间')!
+      .trigger('click')
     await waitText('什么时候做？')
     const plannedAt = tomorrowAt(10, 0)
     await pickDateTime('#inbox-schedule-time', plannedAt)
@@ -303,7 +308,10 @@ describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读
     await waitText('约牙医')
 
     // 3. 约牙医：行内「委派」展开面板 → 记下跟进
-    await rowOf('约牙医').findAll('button').find((b) => b.text().trim() === '委派')!.trigger('click')
+    await rowOf('约牙医')
+      .findAll('button')
+      .find((b) => b.text().trim() === '委派')!
+      .trigger('click')
     await waitText('交给谁，什么时候跟进？')
     const followUpAt = tomorrowAt(15, 0)
     await wrapper!.find('#inbox-waiting-for').setValue('张三')
@@ -565,7 +573,9 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
     expect(document.body.textContent).toContain('项目已完成')
     expect(document.body.textContent).toContain('暂时想不出')
     expect(findBodyButton(/^保存$/).hasAttribute('disabled')).toBe(true)
-    expect(document.body.querySelector('[aria-label="项目下一个动作"] [aria-label="关闭"]')).toBeNull()
+    expect(
+      document.body.querySelector('[aria-label="项目下一个动作"] [aria-label="关闭"]')
+    ).toBeNull()
 
     // Esc 不能关闭
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
@@ -624,11 +634,7 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
 })
 
 describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改期、补下一步、以后再说', () => {
-  const seedProject = (
-    id: string,
-    title: string,
-    overrides: Record<string, unknown> = {}
-  ) => ({
+  const seedProject = (id: string, title: string, overrides: Record<string, unknown> = {}) => ({
     id,
     owner_id: 'user-1',
     title,
@@ -694,7 +700,10 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
 
     // 切到日程（同页切换，不跳路由）
     const pathBefore = router.currentRoute.value.fullPath
-    await wrapper!.findAll('button').find((b) => b.text().trim() === '日程')!.trigger('click')
+    await wrapper!
+      .findAll('button')
+      .find((b) => b.text().trim() === '日程')!
+      .trigger('click')
     await waitText('交水电费')
     expect(router.currentRoute.value.fullPath).toBe(pathBefore)
 
@@ -740,7 +749,10 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     expect(useItemStore().pendingFollowUpProjects).toHaveLength(0)
 
     // 停滞项目补一个下一步（项目详情）
-    await wrapper!.findAll('button').find((b) => b.text().trim() === '项目')!.trigger('click')
+    await wrapper!
+      .findAll('button')
+      .find((b) => b.text().trim() === '项目')!
+      .trigger('click')
     await waitText('进行项目')
     expect(wrapper!.text()).not.toContain('推进中')
     const newProjectCard = wrapper!.findAll('button').find((b) => b.text().includes('新项目'))
@@ -764,15 +776,14 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
       scheduled_at: detailNextAt
     })
 
-    // 以后再说：定个时间 / 变成项目 / 删除
+    // 以后再说：旧链接仍然能用，会落到事项页的第三个标签
     await router.push('/items/someday')
-    await waitPath('/items/someday')
+    await waitPath('/items')
+    expect(router.currentRoute.value.query.view).toBe('someday')
     await waitText('学吉他')
 
     // 学吉他：删除
-    const guitarCard = wrapper!
-      .findAll('li')
-      .find((li) => li.text().includes('学吉他'))!
+    const guitarCard = wrapper!.findAll('li').find((li) => li.text().includes('学吉他'))!
     const deleteBtn = guitarCard.findAll('button').find((b) => b.text().trim() === '删除')!
     await deleteBtn.trigger('click')
     await vi.waitFor(() => {
@@ -783,17 +794,21 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
     }, WAIT)
 
     // 学游泳：变成项目（预填条目内容并回到以后再说）
-    const swimCard = wrapper!
-      .findAll('li')
-      .find((li) => li.text().includes('学游泳'))!
-    await swimCard.findAll('button').find((b) => b.text().trim() === '变成项目')!.trigger('click')
+    const swimCard = wrapper!.findAll('li').find((li) => li.text().includes('学游泳'))!
+    await swimCard
+      .findAll('button')
+      .find((b) => b.text().trim() === '变成项目')!
+      .trigger('click')
     await waitPath('/items/project/create')
     expect((wrapper!.find('#project-title').element as HTMLInputElement).value).toBe('学游泳')
-    expect((wrapper!.find('#project-next-content').element as HTMLInputElement).value).toBe('学游泳')
+    expect((wrapper!.find('#project-next-content').element as HTMLInputElement).value).toBe(
+      '学游泳'
+    )
     await wrapper!.find('#project-outcome').setValue('能连续游 50 米')
     await pickDateTime('#project-next-time', tomorrowAt(18, 0))
     await wrapper!.find('form').trigger('submit')
-    await waitPath('/items/someday')
+    await waitPath('/items')
+    expect(router.currentRoute.value.query.view).toBe('someday')
 
     const swimItem = db.rows('items').find((r) => r.id === 'i-someday-2')!
     expect(swimItem).toMatchObject({
@@ -807,17 +822,61 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
 
     // 剩下的旧念头：定个时间进入日程
     await waitText('旧念头')
-    const oldCard = wrapper!
-      .findAll('li')
-      .find((li) => li.text().includes('旧念头'))!
-    await oldCard.findAll('button').find((b) => b.text().trim() === '定个时间')!.trigger('click')
+    const oldCard = wrapper!.findAll('li').find((li) => li.text().includes('旧念头'))!
+    await oldCard
+      .findAll('button')
+      .find((b) => b.text().trim() === '定个时间')!
+      .trigger('click')
     await pickDateTime('#someday-time-i-someday-3', tomorrowAt(20, 0))
-    await oldCard.findAll('button').find((b) => b.text().trim() === '放进日程')!.trigger('click')
+    await oldCard
+      .findAll('button')
+      .find((b) => b.text().trim() === '放进日程')!
+      .trigger('click')
     await waitText('没有以后再说的事')
     expect(db.rows('items').find((r) => r.id === 'i-someday-3')).toMatchObject({
       status: 'actionable',
       scheduled_at: tomorrowAt(20, 0)
     })
+  })
+})
+
+describe('事项页标签', () => {
+  it('日程 / 项目 / 以后再说 三个标签，页脚不再挂入口', async () => {
+    db.seed('items', [
+      {
+        id: 's1',
+        owner_id: 'user-1',
+        content: '学吉他',
+        status: 'someday',
+        project_id: null,
+        scheduled_at: null,
+        is_hard_time: false,
+        waiting_for: null,
+        follow_up_at: null,
+        created_at: 1,
+        completed_at: null
+      }
+    ])
+
+    await mountAppSignedIn('/items')
+    const tabs = () => wrapper!.findAll('[role="tab"]')
+    await vi.waitFor(() => {
+      expect(tabs().map((tab) => tab.text())).toEqual(['日程', '项目', '以后再说'])
+    }, WAIT)
+    // 原来挂在页脚的那条入口已经没有了
+    expect(wrapper!.findAll('a').some((link) => link.text().includes('以后再说'))).toBe(false)
+
+    await tabs()
+      .find((tab) => tab.text() === '以后再说')!
+      .trigger('click')
+    await waitText('学吉他')
+    expect(
+      tabs()
+        .find((tab) => tab.text() === '以后再说')!
+        .attributes('aria-selected')
+    ).toBe('true')
+    // 切标签不跳路由
+    expect(router.currentRoute.value.path).toBe('/items')
   })
 })
 

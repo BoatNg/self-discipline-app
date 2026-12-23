@@ -32,24 +32,7 @@ import {
   updateTaskRow,
   updateUrgeLogRow
 } from '@/services/cloudData'
-import {
-  generateCalendarData,
-  getTaskProgresses,
-  calculateTaskDayStatus,
-  calculateTaskStreak
-} from '@/utils/streakCalculator'
-import {
-  generateWeekViewData,
-  getPreviousWeekStart,
-  getNextWeekStart,
-  formatWeekRange
-} from '@/utils/weekCalendar'
-import {
-  generateMonthViewData,
-  getPreviousMonthStart,
-  getNextMonthStart,
-  formatMonthText
-} from '@/utils/monthCalendar'
+import { calculateTaskStreak } from '@/utils/streakCalculator'
 
 /** 生成只含数字的实体 ID：保留原有按 ID 大小排序的语义，同时降低同毫秒碰撞概率 */
 function createEntityId(): string {
@@ -78,12 +61,6 @@ export const useUrgeStore = defineStore('urge', () => {
   const currentInterventionStartTime = ref<number | null>(null)
   const currentUrgeLogId = ref<string | null>(null)
 
-  // 周视图相关状态
-  const currentWeekStart = ref<Date>(new Date())
-
-  // 月视图相关状态
-  const currentMonthStart = ref<Date>(new Date())
-
   const todayCount = computed(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
@@ -94,52 +71,6 @@ export const useUrgeStore = defineStore('urge', () => {
       logDate.setHours(0, 0, 0, 0)
       return logDate.getTime() >= todayTimestamp
     }).length
-  })
-
-  const todayToolUsage = computed(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const todayTimestamp = today.getTime()
-
-    return urgeLogs.value.filter((log) => {
-      const logDate = new Date(log.timestamp)
-      logDate.setHours(0, 0, 0, 0)
-      return logDate.getTime() >= todayTimestamp && log.isCompleted
-    }).length
-  })
-
-  const recentTasks = computed(() => {
-    const taskAssociations = urgeLogs.value
-      .filter((log) => log.taskId && log.taskId !== '')
-      .map((log) => ({
-        taskId: log.taskId!,
-        timestamp: log.timestamp
-      }))
-      .sort((a, b) => b.timestamp - a.timestamp)
-
-    const uniqueTasks = []
-    const seenTaskIds = new Set<string>()
-
-    for (const association of taskAssociations) {
-      if (!seenTaskIds.has(association.taskId)) {
-        seenTaskIds.add(association.taskId)
-        const task = tasks.value.find((t) => t.id === association.taskId)
-        if (task) {
-          uniqueTasks.push(task)
-        }
-      }
-    }
-
-    if (uniqueTasks.length < 5) {
-      const recentCreatedTasks = [...tasks.value]
-        .sort((a, b) => parseInt(b.id) - parseInt(a.id))
-        .filter((task) => !seenTaskIds.has(task.id))
-        .slice(0, 5 - uniqueTasks.length)
-
-      uniqueTasks.push(...recentCreatedTasks)
-    }
-
-    return uniqueTasks.slice(0, 5)
   })
 
   const taskStats = computed(() => {
@@ -204,8 +135,7 @@ export const useUrgeStore = defineStore('urge', () => {
 
   const getTaskPhase = (task: Task) => calcTaskPhase(task)
 
-  const getTaskOutcome = (task: Task) =>
-    calcTaskOutcome(task, urgeLogs.value, checkInRecords.value)
+  const getTaskOutcome = (task: Task) => calcTaskOutcome(task, urgeLogs.value, checkInRecords.value)
 
   const getTaskPlanDays = (task: Task) => calcTaskPlanDays(task)
 
@@ -261,76 +191,11 @@ export const useUrgeStore = defineStore('urge', () => {
     return Math.round((completedToday / todayDoWantTasks.length) * 100)
   })
 
-  const taskProgresses = computed(() => {
-    return getTaskProgresses(tasks.value, urgeLogs.value, checkInRecords.value)
-  })
-
-  const calendarData = computed(() => {
-    return generateCalendarData(tasks.value, urgeLogs.value, checkInRecords.value, 30)
-  })
-
-  const weekViewData = computed(() => {
-    return generateWeekViewData(
-      tasks.value,
-      urgeLogs.value,
-      checkInRecords.value,
-      currentWeekStart.value
-    )
-  })
-
-  const currentWeekRangeText = computed(() => {
-    return formatWeekRange(weekViewData.value.weekStartDate, weekViewData.value.weekEndDate)
-  })
-
-  const goToPreviousWeek = () => {
-    currentWeekStart.value = getPreviousWeekStart(currentWeekStart.value)
-  }
-
-  const goToNextWeek = () => {
-    currentWeekStart.value = getNextWeekStart(currentWeekStart.value)
-  }
-
-  const goToCurrentWeek = () => {
-    currentWeekStart.value = new Date()
-  }
-
-  const monthViewData = computed(() => {
-    return generateMonthViewData(
-      tasks.value,
-      urgeLogs.value,
-      checkInRecords.value,
-      currentMonthStart.value
-    )
-  })
-
-  const currentMonthText = computed(() => {
-    return formatMonthText(monthViewData.value.year, monthViewData.value.month)
-  })
-
-  const goToPreviousMonth = () => {
-    currentMonthStart.value = getPreviousMonthStart(currentMonthStart.value)
-  }
-
-  const goToNextMonth = () => {
-    currentMonthStart.value = getNextMonthStart(currentMonthStart.value)
-  }
-
-  const goToCurrentMonth = () => {
-    currentMonthStart.value = new Date()
-  }
-
   const getTaskStreak = (taskId: string) => {
     const task = tasks.value.find((t) => t.id === taskId)
     if (!task) return 0
 
     return calculateTaskStreak(task, new Date(), urgeLogs.value, checkInRecords.value)
-  }
-
-  const getTaskDayStatus = (taskId: string, date: Date) => {
-    const task = tasks.value.find((t) => t.id === taskId)
-    if (!task) return null
-
-    return calculateTaskDayStatus(task, date, urgeLogs.value, checkInRecords.value)
   }
 
   // ============ 云端加载 / 重置 ============
@@ -606,28 +471,12 @@ export const useUrgeStore = defineStore('urge', () => {
     isInIntervention,
     currentInterventionStartTime,
     todayCount,
-    todayToolUsage,
-    recentTasks,
     taskStats,
     activeTasks,
     expiredTasks,
     activeDontWantTasks,
     todayCheckInCount,
     todayDoWantCompletionRate,
-    taskProgresses,
-    calendarData,
-    currentWeekStart,
-    weekViewData,
-    currentWeekRangeText,
-    goToPreviousWeek,
-    goToNextWeek,
-    goToCurrentWeek,
-    currentMonthStart,
-    monthViewData,
-    currentMonthText,
-    goToPreviousMonth,
-    goToNextMonth,
-    goToCurrentMonth,
     addTask,
     toggleTask,
     startIntervention,
@@ -655,7 +504,6 @@ export const useUrgeStore = defineStore('urge', () => {
     isTaskActive,
     checkIn,
     getTaskStreak,
-    getTaskDayStatus,
     deleteUrgeLog,
     deleteCheckInRecord,
     loadFromCloud,

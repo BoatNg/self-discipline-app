@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type DOMWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -22,6 +23,23 @@ const mountView = (component: any) => {
     routes: [{ path: '/:all(.*)*', component: Stub }]
   })
   return mount(component, { global: { plugins: [pinia, router] } })
+}
+
+/** jsdom 没有 Touch 构造器，手搓一个够用的触摸事件 */
+const swipe = async (el: DOMWrapper<Element>, dx: number, dy = 0) => {
+  const make = (type: string, clientX: number, clientY: number) => {
+    const event = new Event(type, { bubbles: true }) as Event & {
+      touches: { clientX: number; clientY: number }[]
+      changedTouches: { clientX: number; clientY: number }[]
+    }
+    const point = [{ clientX, clientY }]
+    event.touches = type === 'touchend' ? [] : point
+    event.changedTouches = point
+    return event
+  }
+  el.element.dispatchEvent(make('touchstart', 200, 300))
+  el.element.dispatchEvent(make('touchend', 200 + dx, 300 + dy))
+  await nextTick()
 }
 
 const midnight = (offset: number) => {
@@ -203,7 +221,10 @@ describe('记录页月历', () => {
       now.getDate()
     ).padStart(2, '0')}`
     const store = useUrgeStore()
-    store.tasks = [task({ id: '1', name: '读书', type: 'DO_WANT' }), task({ id: '2', name: '不刷手机', type: 'DONT_WANT' })]
+    store.tasks = [
+      task({ id: '1', name: '读书', type: 'DO_WANT' }),
+      task({ id: '2', name: '不刷手机', type: 'DONT_WANT' })
+    ]
     store.checkInRecords = [
       { id: 'c1', taskId: '1', timestamp: Date.now(), isCompleted: true, dateKey }
     ]
@@ -211,5 +232,34 @@ describe('记录页月历', () => {
     expect(wrapper.text()).toContain('已完成')
     expect(wrapper.find('button[aria-label="取消打卡：读书"]').exists()).toBe(true)
     expect(wrapper.find('button[aria-label="取消打卡：不刷手机"]').exists()).toBe(false)
+  })
+  it('左右滑动翻月，竖向滑动不翻', async () => {
+    const wrapper = mountView(HistoryOverviewView)
+    const grid = wrapper.find('.day').element.parentElement!
+    const gridWrapper = wrapper.findAll('div').find((d) => d.element === grid)!
+    const month = () => wrapper.find('h1').text()
+    const thisMonth = month()
+
+    await swipe(gridWrapper, -120)
+    const next = month()
+    expect(next).not.toBe(thisMonth)
+
+    await swipe(gridWrapper, 120)
+    expect(month()).toBe(thisMonth)
+
+    // 纵向为主的滑动交给页面滚动
+    await swipe(gridWrapper, -60, 90)
+    expect(month()).toBe(thisMonth)
+  })
+
+  it('翻月的滑动不会顺手选中某一天', async () => {
+    const wrapper = mountView(HistoryOverviewView)
+    const grid = wrapper.find('.day').element.parentElement!
+    const gridWrapper = wrapper.findAll('div').find((d) => d.element === grid)!
+    const day = wrapper.findAll('.day').find((d) => d.attributes('aria-pressed') === 'false')!
+
+    await swipe(gridWrapper, -120)
+    await day.trigger('click')
+    expect(day.attributes('aria-pressed')).toBe('false')
   })
 })

@@ -115,7 +115,7 @@ watch(
 
 function backTarget(): string {
   if (from.value === 'inbox') return '/items/inbox'
-  if (from.value === 'someday') return '/items/someday'
+  if (from.value === 'someday') return '/items?view=someday'
   return '/items?view=projects'
 }
 

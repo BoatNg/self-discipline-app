@@ -60,52 +60,7 @@ export interface CheckInRecord {
   dateKey: string // 格式: 'YYYY-MM-DD'，用于去重判断
 }
 
-// 记录页升级相关类型
 export type TaskDayStatus = 'SUCCESS' | 'FAILURE' | 'PENDING'
-
-export interface TaskDayState {
-  taskId: string
-  dateKey: string // YYYY-MM-DD
-  status: TaskDayStatus
-}
-
-export interface TaskProgress {
-  taskId: string
-  taskName: string
-  taskType: TaskType
-  streakDays: number // 最近连续天数；已结束的任务冻结在结束日
-  targetDays: number // 任务计划天数
-  phase: TaskPhase
-  outcome: TaskOutcome | null
-  isEnabled: boolean
-}
-
-export interface CalendarDayData {
-  dateKey: string // YYYY-MM-DD
-  date: Date
-  isToday: boolean
-  isPast: boolean
-  taskStates: Record<string, TaskDayStatus> // taskId -> status
-}
-
-export interface CalendarViewData {
-  days: CalendarDayData[]
-  tasks: Task[]
-}
-
-export interface AppState {
-  tasks: Task[]
-  urgeLogs: UrgeLog[]
-  checkInRecords: CheckInRecord[] // 新增：打卡记录
-  currentInterventionType: InterventionType | null
-  isInIntervention: boolean
-  currentInterventionStartTime: number | null
-}
-
-export interface DumpOption {
-  id: string
-  text: string
-}
 
 // ============ 事项管理域（v2.0.0）：与 Task / 习惯统计完全隔离 ============
 

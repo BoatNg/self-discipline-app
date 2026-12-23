@@ -108,6 +108,11 @@ describe('buildMonthRecords', () => {
     expect(resisted[21].entries[0].state).toBe('done')
   })
 
+  it('停用的任务不计入记录', () => {
+    const days = build({ tasks: [task({}), task({ id: 't2', name: '早睡', isEnabled: false })] })
+    expect(days[21].entries.map((e) => e.title)).toEqual(['读书'])
+  })
+
   it('事项归日：完成看完成时间，委派看跟进时间，过期未做算未完成', () => {
     const days = build({
       items: [

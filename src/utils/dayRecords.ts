@@ -68,6 +68,9 @@ export function buildMonthRecords(
     urgesByDay.set(key, list)
   }
 
+  // 停用的任务不参与记录统计，免得拉低当天的完成比例
+  const activeTasks = source.tasks.filter((task) => task.isEnabled)
+
   const year = month.getFullYear()
   const monthIndex = month.getMonth()
   const dayCount = new Date(year, monthIndex + 1, 0).getDate()
@@ -77,21 +80,13 @@ export function buildMonthRecords(
     const dateKey = generateDateKey(date)
 
     const entries: DayEntry[] = []
-    for (const task of source.tasks) {
-      const status = calculateTaskDayStatus(
-        task,
-        date,
-        source.urgeLogs,
-        source.checkInRecords,
-        now
-      )
+    for (const task of activeTasks) {
+      const status = calculateTaskDayStatus(task, date, source.urgeLogs, source.checkInRecords, now)
       if (status === null) continue
       const state = status === 'SUCCESS' ? 'done' : status === 'FAILURE' ? 'missed' : 'open'
       entries.push({ id: task.id, kind: 'task', title: task.name, state, time: null })
     }
-    entries.push(
-      ...(itemsByDay.get(dateKey) ?? []).sort((a, b) => (a.time ?? 0) - (b.time ?? 0))
-    )
+    entries.push(...(itemsByDay.get(dateKey) ?? []).sort((a, b) => (a.time ?? 0) - (b.time ?? 0)))
 
     const urges = urgesByDay.get(dateKey) ?? []
     const countOf = (state: DayEntryState) => entries.filter((e) => e.state === state).length

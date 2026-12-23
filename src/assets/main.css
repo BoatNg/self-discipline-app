@@ -22,6 +22,22 @@
     @apply tracking-tight;
   }
 
+  /* 触摸设备：去掉点击时的灰蓝色闪块（我们自己有 :active），并取消双击缩放带来的点击延迟 */
+  button,
+  a,
+  label,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='switch'],
+  [role='option'],
+  [role='radio'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   ::selection {
     background: theme('colors.primary.200');
     color: theme('colors.primary.900');
@@ -409,7 +425,6 @@
     }
   }
 }
-
 
 /* 移动端输入控件统一 16px，避免 iOS 聚焦时整页自动放大 */
 @media (max-width: 767px) {

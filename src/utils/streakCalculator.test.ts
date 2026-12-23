@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckInRecord, Task, UrgeLog } from '@/types'
-import { getTaskProgresses } from './streakCalculator'
+import { calculateTaskStreak } from './streakCalculator'
 
 const day = (month: number, date: number, hour = 0) =>
   new Date(2026, month - 1, date, hour).getTime()
@@ -33,55 +33,43 @@ const urgeLog = (taskId: string, timestamp: number, outcome: UrgeLog['outcome'])
   taskId
 })
 
-describe('getTaskProgresses', () => {
-  it('freezes an ended DONT_WANT streak at the end date instead of resetting to 0', () => {
-    const task = makeTask({ id: 'quit', name: '戒烟', type: 'DONT_WANT' })
-    const now = new Date(2026, 11, 15, 9)
-    const logs = [urgeLog(task.id, day(12, 8, 10), 'resisted')]
+describe('calculateTaskStreak', () => {
+  it('「修」：从参考日往回数连续打卡，遇到没打卡的那天停下', () => {
+    const task = makeTask({})
+    const records = [day(12, 10), day(12, 11), day(12, 12)].map((ts) => checkIn('task', ts))
 
-    const [progress] = getTaskProgresses([task], logs, [], now)
-
-    expect(progress.phase).toBe('ENDED')
-    expect(progress.outcome).toBe('HELD')
-    expect(progress.streakDays).toBe(8)
-    expect(progress.targetDays).toBe(8)
+    expect(calculateTaskStreak(task, new Date(day(12, 12)), [], records)).toBe(3)
   })
 
-  it('keeps the last streak before an ended task relapse', () => {
-    const task = makeTask({ id: 'quit', type: 'DONT_WANT' })
-    const now = new Date(2026, 11, 15, 9)
-    const logs = [urgeLog(task.id, day(12, 12, 10), 'relapsed')]
+  it('「修」：今天还没打卡不算中断，连续天数保留到昨天', () => {
+    const task = makeTask({})
+    const records = [day(12, 10), day(12, 11)].map((ts) => checkIn('task', ts))
 
-    const [progress] = getTaskProgresses([task], logs, [], now)
-
-    expect(progress.outcome).toBe('RELAPSED')
-    expect(progress.streakDays).toBe(2)
+    expect(calculateTaskStreak(task, new Date(day(12, 12)), [], records)).toBe(2)
   })
 
-  it('calculates completed DO_WANT progress and outcome', () => {
-    const task = makeTask({ id: 'run', type: 'DO_WANT' })
-    const now = new Date(2026, 11, 15, 9)
-    const records = Array.from({ length: 8 }, (_, i) =>
-      checkIn(task.id, day(12, 7 + i, 8))
-    )
+  it('「克」：过去没有复发就算守住，当天还没过完不先算进去', () => {
+    const task = makeTask({ type: 'DONT_WANT' })
 
-    const [progress] = getTaskProgresses([task], [], records, now)
-
-    expect(progress.phase).toBe('ENDED')
-    expect(progress.outcome).toBe('COMPLETED')
-    expect(progress.streakDays).toBe(8)
-    expect(progress.targetDays).toBe(8)
+    // 12/7 到 12/11 共 5 天；参考日 12/12 当天记作待完成
+    expect(calculateTaskStreak(task, new Date(day(12, 12)), [], [])).toBe(5)
   })
 
-  it('orders active and upcoming tasks before ended tasks', () => {
-    const now = new Date(2026, 11, 10, 12)
-    const active = makeTask({ id: 'active', startDate: day(12, 7), endDate: day(12, 20) })
-    const upcoming = makeTask({ id: 'upcoming', startDate: day(12, 12), endDate: day(12, 20) })
-    const ended = makeTask({ id: 'ended', startDate: day(11, 1), endDate: day(11, 10) })
+  it('「克」：复发当天中断，只数到它之后', () => {
+    const task = makeTask({ type: 'DONT_WANT' })
+    const logs = [
+      urgeLog('task', day(12, 9, 20), 'relapsed'),
+      urgeLog('task', day(12, 11, 9), 'resisted')
+    ]
 
-    const progresses = getTaskProgresses([ended, upcoming, active], [], [], now)
+    // 12/10、12/11 守住；12/9 复发中断
+    expect(calculateTaskStreak(task, new Date(day(12, 12)), logs, [])).toBe(2)
+  })
 
-    expect(progresses.map((p) => p.taskId)).toEqual(['active', 'upcoming', 'ended'])
-    expect(progresses.map((p) => p.phase)).toEqual(['ACTIVE', 'UPCOMING', 'ENDED'])
+  it('参考日不在任务周期内时为 0', () => {
+    const task = makeTask({})
+
+    expect(calculateTaskStreak(task, new Date(day(12, 5)), [], [])).toBe(0)
+    expect(calculateTaskStreak(task, new Date(day(12, 20)), [], [])).toBe(0)
   })
 })

@@ -28,7 +28,7 @@ npm run test:single  # Vitest run (same as test, alias)
 npm run test:smoke   # 冒烟测试（app.smoke.test.ts + items.smoke.test.ts）
 ```
 
-No separate vitest config file — vitest reads from `vite.config.ts`; default environment is node, DOM tests opt in with `// @vitest-environment jsdom`.
+No separate vitest config file — vitest reads from `vite.config.ts`; default environment is node, DOM tests opt in with `// @vitest-environment jsdom`. On this machine run vitest through PowerShell (the Bash sandbox breaks vitest collection with `No test suite found` / `reading 'test'` errors).
 
 ## Architecture
 
@@ -44,10 +44,10 @@ Vue 3 + TypeScript PWA for impulse/urge management ("一念"). Mobile-first, Chi
 - `src/stores/useUrgeStore.ts` — in-memory mirror of habit-domain cloud data + all habit business logic (tasks, interventions, check-ins, streaks, calendar). All mutations async, write cloud first then memory; `loadFromCloud()`, `reset()`, `clearAllData()`.
 - `src/stores/useItemStore.ts` — v2.0.0 item domain: projects/items, invariants (项目可有多个未完成下一步、失去全部下一步即停滞 `stalledSince`、actionable 必带时间、waiting 必填跟进人/时间), inbox/someday/follow-up flows; all mutations cloud-first.
 - `src/stores/useCloudStore.ts` — auth session + OTP login (`sendOtpCode` / `verifyOtpCode`) + `ensureDataLoaded()` orchestration (loads both urge & item stores, resets both on auth change).
-- Item UI: `/items` (日程/项目同页切换), `/items/inbox` 收件箱列表（行内操作）, `/items/someday`, `/items/project/create`, `/items/project/:id`; custom `src/components/ui/DateTimePicker.vue` (timestamp v-model, no native `datetime-local`), global `CaptureSheet.vue` (Enter saves, no button), shared `.field-input` / `.field-label` in `src/assets/main.css`.
+- Item UI: `/items` (日程/项目/以后再说 三标签同页切换，`?view=someday`；旧 `/items/someday` 重定向), `/items/inbox` 收件箱列表（行内操作）, `/items/project/create`, `/items/project/:id`; custom `src/components/ui/DateTimePicker.vue` (timestamp v-model, no native `datetime-local`), global `CaptureSheet.vue` (Enter saves, no button), `BaseSheet.vue` + `composables/useBottomSheet.ts` (body scroll lock + swipe-down close), shared `.field-input` / `.field-label` in `src/assets/main.css`.
 - `src/views/LoginView.vue` — phone/email OTP login page; router `beforeEach` forces login and loads cloud data.
-- `src/utils/notify.ts` — `notifyError(err, fallback)` broadcasts `app-error`; `App.vue` renders the global toast.
-- `src/utils/` — pure logic: streak calculation, week/month calendar generation, heatmap, task status.
+- `src/utils/notify.ts` — `notifyError(err, fallback)` broadcasts `app-error`; `notifyToast({ message, tone, action? })` broadcasts `app-toast` (used for 「已完成「xxx」· 撤销」); `App.vue` renders the global toast stack.
+- `src/utils/` — pure logic: streak & task-day-status calculation (`streakCalculator.ts`), day records (`dayRecords.ts`), schedule grouping (`scheduleGroups.ts`), project index (`projectIndex.ts`), task status (`taskStatus.ts`). Legacy heatmap/week/month-calendar helpers were removed in the 2026-12-23 cleanup.
 - `src/__tests__/` — unit + smoke tests with in-memory fake cloud (`fakeCloud.ts`).
 
 **Two task types:**

@@ -48,14 +48,14 @@ npm run test:coverage  # vitest run --coverage
 
 - `src/main.ts` — app bootstrap (Pinia, Vue Router, `rememberShareCode()`, starts `useCloudStore().init()`)
 - `src/router/index.ts` — all routes lazy-loaded via dynamic imports; **hash history** (`/?sharecode=xxx#/settings`); global `beforeEach` waits for cloud init, redirects unauthenticated users to `/login?redirect=…`, and ensures cloud data is loaded
-- `src/App.vue` — header/nav shell (hidden on `login` and during `intervention`), listens for `app-error` events from `notifyError()`
+- `src/App.vue` — header/nav shell (hidden on `login` and during `intervention`), listens for `app-error` / `app-toast` events (`notifyError()` / `notifyToast()`), hides the capture FAB when scrolling down
 - `src/views/LoginView.vue` — phone (11-digit) / email OTP login, no password, auto-register on first verify
 - `index.html` — lang `zh-CN`, Chinese PWA manifest "慢一点"
 
 ### Stores (Pinia, no persistence)
 
 - `useUrgeStore` — in-memory mirror of habit-domain cloud tables + `loaded/loading/loadingError`; ALL mutations are `async` and write to the cloud first (`src/services/cloudData.ts`), then update memory state. `loadFromCloud()`, `reset()`, `clearAllData()` manage the lifecycle. `currentUrgeLogId` tracks the active intervention record
-- `useItemStore` — v2.0.0 item-management domain (`projects`, `items`), all mutations async cloud-first; enforces invariants (non-empty outcome, actionable requires `scheduledAt`, waiting requires `followUpAt` + `waitingFor`, one active `#next` per project, losing `#next` sets `stalledSince`, regaining it / completing clears it). `pendingFollowUpProjects` drives the unclosable follow-up modal; `inboxItems`, `somedayItems`, `inboxCount`, `somedayCount`
+- `useItemStore` — v2.0.0 item-management domain (`projects`, `items`), all mutations async cloud-first; enforces invariants (non-empty outcome, actionable requires `scheduledAt`, waiting requires `followUpAt` + `waitingFor`, a project may have several open next actions, losing all of them sets `stalledSince`, regaining any / completing the project clears it). `completeItem(id)` returns `{ needsFollowUp, projectId }` — true only when the project has no open next action left; `uncompleteItem(id)` restores `actionable`/`waiting` (waiting when both `waitingFor` and `followUpAt` exist) and reopens a stalled/archived project if needed. `pendingFollowUpProjects` drives the unclosable follow-up modal; `inboxItems`, `somedayItems`, `inboxCount`, `somedayCount`, `getProjectOpenItems(projectId)`
 - `useCloudStore` — **not persisted**: `user`, `isSignedIn`, `displayName`, `pendingOtp`; `init()`, `ensureDataLoaded()` (single-flight, loads **both** urge + item stores), `sendOtpCode(channel, target)`, `verifyOtpCode(channel, target, token)`, `signOut()` (resets both stores). Session is owned by the SDK
 
 ### Cloud (WorkBuddy Cloud Service, app `wbapp_VRBtkfoUO8CxI2wPfOrkdI`)
@@ -64,9 +64,9 @@ npm run test:coverage  # vitest run --coverage
 - `src/utils/cloud.ts` — single `createWorkBuddyCloud<Database>()` client + `toFriendlyMessage()`
 - `src/services/cloudData.ts` — row↔model mapping + CRUD for the 4 habit tables (`fetchUserCloudData` seeds `user_preferences` on first use) and the 2 item tables (`fetchItemCloudData`). `clearUserCloudData()` clears all 6 tables
 - Dump (倾诉) shortcut options are a fixed built-in constant (`DUMP_OPTIONS` in `src/constants/dumpOptions.ts`): no user add/edit/delete/reset, no `dump_options` table, no manager UI. Only recent dump inputs are stored in `user_preferences.recent_dump_inputs`
-- DB tables (all RLS on, `owner_id TEXT NOT NULL DEFAULT auth.uid()`, policy `owner_id = auth.uid()`): `tasks`, `urge_logs`, `check_in_records`, `user_preferences` (PK `owner_id`, `recent_dump_inputs JSONB`; `dump_options_initialized` column dropped), `projects` (PK `(owner_id, id)`; title/outcome/next_action_id/stalled_since/created_at/completed_at/archived), `items` (PK `(owner_id, id)`; content/status/project_id/scheduled_at/is_hard_time/waiting_for/follow_up_at/created_at/completed_at)
+- DB tables (all RLS on, `owner_id TEXT NOT NULL DEFAULT auth.uid()`, policy `owner_id = auth.uid()`): `tasks`, `urge_logs`, `check_in_records`, `user_preferences` (PK `owner_id`, `recent_dump_inputs JSONB`; `dump_options_initialized` column dropped), `projects` (PK `(owner_id, id)`; title/outcome/stalled_since/created_at/completed_at/archived/updated_at — `next_action_id` dropped, next actions are derived from `items.project_id + status`), `items` (PK `(owner_id, id)`; content/status/project_id/scheduled_at/is_hard_time/waiting_for/follow_up_at/created_at/completed_at/updated_at)
 - Legacy `app_backups` and `dump_options` tables were dropped from the cloud DB (no code references them)
-- `src/utils/notify.ts` — `notifyError(err, fallback)` broadcasts `app-error` custom event on `window`, rendered by `App.vue` toast strip
+- `src/utils/notify.ts` — `notifyError(err, fallback)` broadcasts `app-error`; `notifyToast({ message, tone, action? })` broadcasts `app-toast` (optional inline action such as 「撤销」), rendered by `App.vue` toast stack (~6s auto dismiss)
 
 ### Core Types (`src/types/index.ts`)
 
@@ -78,12 +78,14 @@ npm run test:coverage  # vitest run --coverage
 
 ### Item Management Domain (v2.0.0, 「事项」)
 
-- **Navigation**: bottom tabs `首页 / 事项 / 记录 / 设置`; 「事项」tab shows an inbox count badge. `/items` hosts a same-page segmented toggle **日程（默认）| 项目** (`?view=projects` deep-link syncs; clicking the toggle does not change the route).
-- **Independent pages**: `/items/inbox` (`InboxView.vue`, one-question-per-screen wizard; actions: 需要/不需要→删除或以后再说, 需要多个行动→建项目或单个行动, 单行动→两分钟内做完/定个时间/委派出去/以后再说, 先跳过), `/items/someday` (`SomedayView.vue`: 定个时间 / 变成项目 / 删除), `/items/project/create?itemId=&from=inbox|someday` (`ProjectCreateView.vue`), `/items/project/:id` (`ProjectDetailView.vue`).
+- **Navigation**: bottom tabs `首页 / 事项 / 记录 / 设置`; 「事项」tab shows an inbox count badge. `/items` hosts a same-page segmented toggle **日程（默认）| 项目 | 以后再说** (`?view=schedule|projects|someday` deep-link syncs; clicking a tab does not change the route, and `/items/someday` redirects to `/items?view=someday`).
+- **Inbox & project pages**: `/items/inbox` (`InboxView.vue`, flat list — not a wizard; inline actions: 定时间 / 委派 / 变成项目 / 以后再说 / 删除, left tick completes immediately), `/items/project/create?itemId=&from=inbox|someday` (`ProjectCreateView.vue`), `/items/project/:id` (`ProjectDetailView.vue`). 以后再说 lives in `components/items/SomedayBoard.vue` as the third tab (定个时间 / 变成项目 / 删除).
 - **Schedule view** (`components/items/ScheduleBoard.vue` + `utils/scheduleGroups.ts` `buildSchedule`): all actionable/waiting items in one screen — 今天（硬性时间置顶，其后按时间升序）→ 逾期（暖棕红「逾期 N 天」，越早越靠前）→「接下来 7 天」分割线 → 未来按天分组 →「更远」按天继续（不折叠）；条目显示项目名 / 跟进人 / 硬性时间；委派到点行内给「已完成 / 改期」。`getDueReminders` drives the in-app due banner (checked on `useNow` interval + visibility/focus).
 - **Project index** (`ProjectsBoard.vue` + `utils/projectIndex.ts` `buildProjectIndex`): 停滞置顶（`stalledSince` 越早越靠前，红点「已停滞 N 天」）→ 推进中（按当前 `#next` 时间升序）→ 已归档折叠；停滞超 7 天顶部汇总 `getStalledOverDays`；项目详情展示完成的样子 / 未完成下一步列表（可多条，「添加下一步」）/ 已完成动作历史。
-- **Follow-up modal** (`components/items/FollowUpModal.vue`): completing a project's current `#next` immediately shows an unclosable modal (no close button / no overlay close / Esc doesn't close) with three exits — 保存下一个动作 / 项目已完成 / 暂时想不出 → 标记停滞. `pendingFollowUpProjects` also re-opens it after reload so it cannot be silently skipped.
-- **Global capture** (`components/CaptureSheet.vue` + `utils/capture.ts`): FAB `快速捕捉` on non-focused pages; bottom sheet has **no submit button** — Enter in `#capture-input` saves and stays open for continuous capture (`已加入收件箱 · N`), Esc / overlay / 关闭 closes. Chinese IME: Enter handled by `@keydown.enter.prevent`.
+- **Follow-up modal** (`components/items/FollowUpModal.vue`): completing the **last** open next action (`actionable` / `waiting`) of a project immediately shows an unclosable modal (no close button / no overlay close / Esc doesn't close) with three exits — 保存下一个动作 / 项目已完成 / 暂时想不出 → 标记停滞; completing a non-last next action just completes with a toast. `pendingFollowUpProjects` also re-opens it after reload so it cannot be silently skipped.
+- **Completion feedback & undo**: completing from schedule / inbox / project detail calls `completeItem()`; if it returns `needsFollowUp` the modal takes over, otherwise `notifyToast({ message: '已完成「xxx」', action: 撤销 })` is shown and undo calls `uncompleteItem(id)` (inbox → back to `inbox`, schedule → original time, project → next action again). Disabled tasks are excluded from `buildMonthRecords`; history view supports 「取消完成」 and two-step delete confirm for items.
+- **Global capture** (`components/CaptureSheet.vue` + `utils/capture.ts`): FAB `快速捕捉` on list pages (hidden while scrolling down); bottom sheet has **no submit button** — Enter in `#capture-input` saves and stays open for continuous capture (`已加入收件箱 · N`), Esc / overlay / 关闭 closes. Chinese IME: Enter handled by `@keydown.enter.prevent`.
+- **Bottom sheets**: `components/ui/BaseSheet.vue` + `composables/useBottomSheet.ts` — locks body scroll (ref-counted for nested sheets), swipe-down past 96px closes, `SheetGrabber.vue` is the drag handle; `DateTimePicker.vue` uses the same composable.
 - **Date/time picker** (`components/ui/DateTimePicker.vue`): custom bottom-sheet calendar + hour/minute selects (no native `datetime-local` anywhere in the item domain). v-model is a timestamp number; props `id`, `ariaLabel`, `disabled`; `data-year`/`data-month` on the dialog and `data-date` on day cells support tests; quick presets 今天/明天/后天/下周一 and 09:00/12:00/14:00/18:00/21:00. `defaultScheduleTimestamp()` in `scheduleGroups.ts` (one hour later, rounded to the hour).
 - **Inputs**: shared `.field-input` (rounded-2xl, subtle shadow, hover border, focus ring-4 primary) and `.field-label` in `src/assets/main.css`; used across item forms, sheets and capture input.
 
@@ -108,7 +110,7 @@ npm run test:coverage  # vitest run --coverage
 ## Gotchas
 
 - **TypeScript**: `tsconfig.json` excludes `src/**/__tests__/*` from type checking. `noUnusedLocals` and `noUnusedParameters` are errors.
-- **Vitest**: No separate config — it reads `vite.config.ts` automatically. Tests live in `src/__tests__/` (item domain: `itemStore.test.ts`, `scheduleGroups.test.ts`, `projectIndex.test.ts`, `dateTimePicker.test.ts`, `items.smoke.test.ts`; habit domain: `urgeStore.test.ts`, `cloudData.test.ts`, `cloudStore.test.ts`, `router.test.ts`, `loginView.test.ts`, `app.smoke.test.ts`) plus `src/utils/*.test.ts`. New tests should mock `@/utils/cloud` with `fakeCloud.ts` (`createFakeDb` includes projects/items tables). `data-app-header` marks App's own header (LoginView has its own `<header class="login-hero">`).
+- **Vitest**: No separate config — it reads `vite.config.ts` automatically. Tests live in `src/__tests__/` (item domain: `itemStore.test.ts`, `scheduleGroups.test.ts`, `projectIndex.test.ts`, `dateTimePicker.test.ts`, `bottomSheet.test.ts`, `items.smoke.test.ts`; habit domain: `urgeStore.test.ts`, `cloudData.test.ts`, `cloudStore.test.ts`, `router.test.ts`, `loginView.test.ts`, `app.smoke.test.ts`) plus `src/utils/*.test.ts`. New tests should mock `@/utils/cloud` with `fakeCloud.ts` (`createFakeDb` includes projects/items tables). `data-app-header` marks App's own header (LoginView has its own `<header class="login-hero">`). **在本机跑 vitest 要用 PowerShell 工具**：Bash 工具的沙箱会让 vitest 收集不到用例（报 `No test suite found` / `Cannot read properties of undefined (reading 'test'|'on')`），这是环境问题不是测试代码问题。
 - **ESLint**: `@typescript-eslint/no-unused-vars` and `vue/no-unused-vars` are errors. Note: `npm run lint` currently fails with pre-existing parser errors on `.vue`/`.ts` files (bad parser config) — prettier formatting still works.
 - **No .env needed**: the app reads no env vars. Cloud config lives in `src/config/cloud.ts` and must only ever hold `publicConfig` values (never a secret).
 - **Cloud requires the published domain**: the data plane enforces an exact Origin match, so `localhost` / preview cannot exercise login or DB writes — verify on `https://yinian-impulse-pwa.app.workbuddy.host`. Republishing must reuse `appId` `wbapp_VRBtkfoUO8CxI2wPfOrkdI`, otherwise the reserved domain changes and cloud login breaks.
@@ -133,14 +135,15 @@ npm run test:coverage  # vitest run --coverage
 | `src/utils/projectIndex.ts`          | Project index (stalled first / active / archived) + stalled-over-7-days |
 | `src/components/ui/DateTimePicker.vue` | Custom calendar + time picker (timestamp v-model)                |
 | `src/components/CaptureSheet.vue`    | Global capture bottom sheet (Enter to save, no button)             |
-| `src/views/items/`                   | ItemsView, InboxView, SomedayView, ProjectCreateView, ProjectDetailView |
-| `src/components/items/`              | ScheduleBoard, ProjectsBoard, ScheduleEntryRow, FollowUpModal, RescheduleModal, ItemEditSheet |
+| `src/views/items/`                   | ItemsView, InboxView, ProjectCreateView, ProjectDetailView |
+| `src/components/items/`              | ScheduleBoard, ProjectsBoard, SomedayBoard, ScheduleEntryRow, FollowUpModal, RescheduleModal, ItemEditSheet |
+| `src/composables/useBottomSheet.ts`  | Bottom-sheet body-scroll lock + swipe-down-to-close (with `ui/SheetGrabber.vue`) |
 | `src/stores/useCloudStore.ts`        | Auth session state + OTP login + cloud data load orchestration     |
 | `src/views/LoginView.vue`            | Phone / email OTP login page                                       |
 | `src/utils/cloud.ts`                 | Cloud SDK client + `toFriendlyMessage()`                           |
-| `src/utils/notify.ts`                | `notifyError()` → global `app-error` toast                         |
+| `src/utils/notify.ts`                | `notifyError()` / `notifyToast()` → global `app-error` / `app-toast` |
 | `src/config/cloud.ts`                | Cloud `publicConfig` (endpoint / relay / publishableKey)           |
-| `src/utils/streakCalculator.ts`      | Calendar data, streak, task-day-status logic                       |
+| `src/utils/streakCalculator.ts`      | Streak + task-day-status logic (day records live in `utils/dayRecords.ts`) |
 
 ## Existing Instructions
 

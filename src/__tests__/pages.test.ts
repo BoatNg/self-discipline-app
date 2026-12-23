@@ -205,7 +205,10 @@ describe('打卡页', () => {
         b.textContent?.includes(text)
       ) as HTMLButtonElement
 
-    await wrapper!.findAll('button').find((b) => b.text().includes('取消今日打卡'))!.trigger('click')
+    await wrapper!
+      .findAll('button')
+      .find((b) => b.text().includes('取消今日打卡'))!
+      .trigger('click')
     await flushPromises()
     expect(document.body.textContent).toContain('取消今天的打卡？')
     // 点「再想想」保留记录
@@ -213,7 +216,10 @@ describe('打卡页', () => {
     await flushPromises()
     expect(db.rows('check_in_records')).toHaveLength(1)
 
-    await wrapper!.findAll('button').find((b) => b.text().includes('取消今日打卡'))!.trigger('click')
+    await wrapper!
+      .findAll('button')
+      .find((b) => b.text().includes('取消今日打卡'))!
+      .trigger('click')
     await flushPromises()
     bodyButton('确认取消').click()
     await flushPromises()
@@ -245,6 +251,33 @@ describe('全部记录', () => {
   })
 })
 
+describe('首页快速捕捉按钮', () => {
+  const fab = () => wrapper!.find('[aria-label="快速捕捉"]')
+  const scrollTo = async (y: number) => {
+    Object.defineProperty(window, 'scrollY', { value: y, writable: true, configurable: true })
+    window.dispatchEvent(new Event('scroll'))
+    await flushPromises()
+  }
+
+  it('往下看列表时收起，往回滚又出现，回到顶部一定可见', async () => {
+    // 兜底路由取名 home，让 App 认出这是首页
+    await mountAt(App, '/', 'home')
+    expect(fab().classes()).not.toContain('opacity-0')
+
+    await scrollTo(300)
+    expect(fab().classes()).toContain('opacity-0')
+    expect(fab().classes()).toContain('pointer-events-none')
+
+    await scrollTo(200)
+    expect(fab().classes()).not.toContain('opacity-0')
+
+    await scrollTo(400)
+    expect(fab().classes()).toContain('opacity-0')
+    await scrollTo(0)
+    expect(fab().classes()).not.toContain('opacity-0')
+  })
+})
+
 describe('设置页任务', () => {
   it('开关写入云端；已结束的任务没有开关', async () => {
     db.seed('tasks', { id: '1', owner_id: 'user-1', name: '读书', is_enabled: true })
@@ -259,5 +292,22 @@ describe('设置页任务', () => {
     await flushPromises()
     expect(switches[0].attributes('aria-checked')).toBe('false')
     expect(db.rows('tasks')[0].is_enabled).toBe(false)
+  })
+  it('按进行中 / 未开始 / 已结束分组，组内启用的在前', async () => {
+    useUrgeStore().tasks = [
+      task({ id: '1', name: '已结束', startDate: midnight(-9), endDate: midnight(-2) }),
+      task({ id: '2', name: '未开始', startDate: midnight(3), endDate: midnight(9) }),
+      task({ id: '3', name: '进行中旧', isEnabled: false }),
+      task({ id: '4', name: '进行中新' })
+    ]
+    await mountAt(SettingsView)
+
+    expect(wrapper!.findAll('h3').map((el) => el.text())).toEqual(['进行中', '未开始', '已结束'])
+    expect(wrapper!.findAll('li p:first-child').map((el) => el.text())).toEqual([
+      '进行中新',
+      '进行中旧',
+      '未开始',
+      '已结束'
+    ])
   })
 })

@@ -35,13 +35,21 @@
         @click.self="closePanel"
       >
         <section
+          ref="panelRef"
+          :style="sheetStyle"
+          @touchstart.passive="onTouchStart"
+          @touchmove="onTouchMove"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
           role="dialog"
           aria-modal="true"
           aria-label="选择日期时间"
           :data-year="viewYear"
           :data-month="viewMonth + 1"
-          class="dtp-sheet max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white px-5 pt-3"
+          class="dtp-sheet max-h-[92vh] w-full touch-pan-y max-w-2xl overflow-y-auto rounded-t-2xl bg-white px-5 pt-3"
         >
+          <SheetGrabber />
+
           <div class="flex items-center justify-between gap-3">
             <p class="truncate text-[20px] font-semibold tabular-nums text-calm-900">
               {{ formatMoment(draft) }}
@@ -212,7 +220,9 @@
 
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
+import SheetGrabber from '@/components/ui/SheetGrabber.vue'
 import WheelColumn from '@/components/ui/WheelColumn.vue'
+import { useBottomSheet } from '@/composables/useBottomSheet'
 import {
   addDays,
   dateKeyOf,
@@ -249,6 +259,7 @@ const quickHours = [9, 12, 14, 18, 21]
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 const open = ref(false)
+const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheet(closePanel)
 const draft = ref(props.modelValue)
 const viewYear = ref(new Date(props.modelValue).getFullYear())
 const viewMonth = ref(new Date(props.modelValue).getMonth())

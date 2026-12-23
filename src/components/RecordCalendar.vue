@@ -24,7 +24,11 @@
       <span v-for="label in WEEKDAYS" :key="label">{{ label }}</span>
     </div>
 
-    <div class="mt-1 grid grid-cols-7">
+    <div
+      class="mt-1 grid grid-cols-7"
+      @touchstart.passive="onTouchStart"
+      @touchend.passive="onTouchEnd"
+    >
       <span v-for="n in leadingBlanks" :key="`blank-${n}`"></span>
       <button
         v-for="day in days"
@@ -35,7 +39,7 @@
         :aria-label="describe(day)"
         :aria-pressed="day.dateKey === selectedKey"
         :aria-current="day.isToday ? 'date' : undefined"
-        @click="$emit('select', day.dateKey)"
+        @click="selectDay(day.dateKey)"
       >
         <span
           class="day-face"
@@ -54,7 +58,42 @@ import { getDayRatio, type DayRecord } from '@/utils/dayRecords'
 
 const props = defineProps<{ month: Date; days: DayRecord[]; selectedKey: string }>()
 
-defineEmits<{ move: [offset: number]; today: []; select: [dateKey: string] }>()
+const emit = defineEmits<{ move: [offset: number]; today: []; select: [dateKey: string] }>()
+
+/** 横向滑动翻月：位移要够大，而且明显比纵向多，免得和页面上下滚冲突 */
+const SWIPE_DISTANCE = 48
+let startX = 0
+let startY = 0
+let tracking = false
+let swiped = false
+
+function onTouchStart(event: TouchEvent) {
+  if (event.touches.length !== 1) return
+  startX = event.touches[0].clientX
+  startY = event.touches[0].clientY
+  tracking = true
+  swiped = false
+}
+
+function onTouchEnd(event: TouchEvent) {
+  if (!tracking) return
+  tracking = false
+  const touch = event.changedTouches[0]
+  const dx = touch.clientX - startX
+  const dy = touch.clientY - startY
+  if (Math.abs(dx) < SWIPE_DISTANCE || Math.abs(dx) < Math.abs(dy) * 1.5) return
+  swiped = true
+  emit('move', dx < 0 ? 1 : -1)
+}
+
+// 滑动结束时浏览器可能仍补一次 click，这里挡掉，避免顺手选中某一天
+function selectDay(dateKey: string) {
+  if (swiped) {
+    swiped = false
+    return
+  }
+  emit('select', dateKey)
+}
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 
@@ -133,7 +172,11 @@ const describe = (day: DayRecord) => {
     theme('colors.primary.300') calc(var(--ratio) * 1turn),
     theme('colors.primary.600') 0
   );
-  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+  -webkit-mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 3.5px),
+    #000 calc(100% - 3px)
+  );
   mask: radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
 }
 

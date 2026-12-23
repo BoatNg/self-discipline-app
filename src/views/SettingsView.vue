@@ -13,56 +13,61 @@
         hint="写下想养成或戒掉的习惯"
       />
 
-      <ul v-else class="divide-y divide-calm-200">
-        <li
-          v-for="task in store.tasks"
-          :key="task.id"
-          class="flex min-h-[68px] items-center gap-3 py-2"
-        >
-          <template v-if="isTaskEnded(task)">
-            <MilestoneBadge v-if="taskOutcomeMilestone(task)" />
-            <ComfortBadge v-else />
-          </template>
-          <div class="min-w-0 flex-1">
-            <p
-              class="truncate text-[16px]"
-              :class="task.isEnabled ? 'text-calm-900' : 'text-calm-500'"
+      <template v-else>
+        <section v-for="group in taskGroups" :key="group.phase" class="mt-1">
+          <h3 class="text-[14px] font-medium text-calm-500">{{ group.label }}</h3>
+          <ul class="divide-y divide-calm-200">
+            <li
+              v-for="task in group.tasks"
+              :key="task.id"
+              class="flex min-h-[68px] items-center gap-3 py-2"
             >
-              {{ task.name }}
-            </p>
-            <p class="truncate text-[13px] tabular-nums text-calm-500">{{ taskNote(task) }}</p>
-          </div>
-          <button
-            v-if="!isTaskEnded(task)"
-            type="button"
-            role="switch"
-            class="switch"
-            :aria-checked="task.isEnabled"
-            :aria-label="`启用：${task.name}`"
-            @click="handleToggleTask(task)"
-          ></button>
-          <button
-            type="button"
-            class="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
-            :aria-label="`删除：${task.name}`"
-            @click="showTaskDeleteConfirm(task.id, task.name)"
-          >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
-            </svg>
-          </button>
-        </li>
-      </ul>
+              <template v-if="isTaskEnded(task)">
+                <MilestoneBadge v-if="taskOutcomeMilestone(task)" />
+                <ComfortBadge v-else />
+              </template>
+              <div class="min-w-0 flex-1">
+                <p
+                  class="truncate text-[16px]"
+                  :class="task.isEnabled ? 'text-calm-900' : 'text-calm-500'"
+                >
+                  {{ task.name }}
+                </p>
+                <p class="truncate text-[13px] tabular-nums text-calm-500">{{ taskNote(task) }}</p>
+              </div>
+              <button
+                v-if="!isTaskEnded(task)"
+                type="button"
+                role="switch"
+                class="switch"
+                :aria-checked="task.isEnabled"
+                :aria-label="`启用：${task.name}`"
+                @click="handleToggleTask(task)"
+              ></button>
+              <button
+                type="button"
+                class="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
+                :aria-label="`删除：${task.name}`"
+                @click="showTaskDeleteConfirm(task.id, task.name)"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
+                </svg>
+              </button>
+            </li>
+          </ul>
+        </section>
+      </template>
     </section>
 
     <section>
@@ -177,6 +182,22 @@ const signingOut = ref(false)
 const showTaskDeleteConfirmModal = ref(false)
 const taskToDelete = ref<{ id: string; name: string } | null>(null)
 const deletingTask = ref(false)
+
+const TASK_GROUPS = [
+  { phase: 'ACTIVE', label: '进行中' },
+  { phase: 'UPCOMING', label: '未开始' },
+  { phase: 'ENDED', label: '已结束' }
+] as const
+
+// 进行中 → 未开始 → 已结束；组内启用的在前，新建的在前
+const taskGroups = computed(() =>
+  TASK_GROUPS.map((group) => ({
+    ...group,
+    tasks: store.tasks
+      .filter((task) => store.getTaskPhase(task) === group.phase)
+      .sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled) || Number(b.id) - Number(a.id))
+  })).filter((group) => group.tasks.length > 0)
+)
 
 const dataSummary = computed(() =>
   [

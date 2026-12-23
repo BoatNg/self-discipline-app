@@ -25,15 +25,8 @@
     </div>
 
     <ScheduleBoard v-if="view === 'schedule'" />
-    <ProjectsBoard v-else />
-
-    <router-link to="/items/someday" class="row-link mt-6 border-y border-calm-200">
-      以后再说
-      <span class="flex items-center gap-1 tabular-nums text-calm-500">
-        {{ store.somedayCount }}
-        <ChevronRight />
-      </span>
-    </router-link>
+    <ProjectsBoard v-else-if="view === 'projects'" />
+    <SomedayBoard v-else />
 
     <!-- 项目当前 #next 完成后的追问（不可关闭） -->
     <FollowUpModal v-if="followUpProjectId" :project-id="followUpProjectId" />
@@ -46,27 +39,30 @@ import { useRoute } from 'vue-router'
 import { useItemStore } from '@/stores/useItemStore'
 import ScheduleBoard from '@/components/items/ScheduleBoard.vue'
 import ProjectsBoard from '@/components/items/ProjectsBoard.vue'
+import SomedayBoard from '@/components/items/SomedayBoard.vue'
 import ChevronRight from '@/components/ui/ChevronRight.vue'
 import FollowUpModal from '@/components/items/FollowUpModal.vue'
 
 const route = useRoute()
 const store = useItemStore()
 
-type ViewName = 'schedule' | 'projects'
-
-const TABS: { value: ViewName; label: string }[] = [
+const TABS = [
   { value: 'schedule', label: '日程' },
-  { value: 'projects', label: '项目' }
-]
+  { value: 'projects', label: '项目' },
+  { value: 'someday', label: '以后再说' }
+] as const
 
-const view = ref<ViewName>(route.query.view === 'projects' ? 'projects' : 'schedule')
+type ViewName = (typeof TABS)[number]['value']
 
-// 深链（如从项目详情返回）带上 ?view=projects 时同步切换；点击切换本身不跳路由
+const isTabName = (value: unknown): value is ViewName => TABS.some((tab) => tab.value === value)
+
+const view = ref<ViewName>(isTabName(route.query.view) ? route.query.view : 'schedule')
+
+// 深链（如从项目详情返回、或旧的 /items/someday）带上 ?view= 时同步切换；点标签本身不跳路由
 watch(
   () => route.query.view,
   (value) => {
-    if (value === 'projects') view.value = 'projects'
-    else if (value === 'schedule') view.value = 'schedule'
+    if (isTabName(value)) view.value = value
   }
 )
 

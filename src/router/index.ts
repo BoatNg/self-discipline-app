@@ -57,10 +57,9 @@ const router = createRouter({
       meta: { title: '收件箱' }
     },
     {
+      // 老链接（含「变成项目」的返回）仍可用，统一落到事项页的标签
       path: '/items/someday',
-      name: 'items-someday',
-      component: () => import('@/views/items/SomedayView.vue'),
-      meta: { title: '以后再说' }
+      redirect: { path: '/items', query: { view: 'someday' } }
     },
     {
       path: '/items/project/create',

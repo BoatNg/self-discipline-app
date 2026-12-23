@@ -86,6 +86,7 @@
       type="button"
       aria-label="快速捕捉"
       class="fixed right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary-600 text-white shadow-[0_6px_18px_rgba(17,59,47,0.28)] transition-all duration-200 ease-swift hover:bg-primary-700 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 focus-visible:ring-offset-2 focus-visible:ring-offset-calm-50"
+      :class="captureHidden ? 'pointer-events-none translate-y-28 opacity-0' : ''"
       style="bottom: calc(4rem + env(safe-area-inset-bottom, 0px) + 1rem)"
       @click="openCapture()"
     >
@@ -156,6 +157,16 @@ const toast = ref<ToastState | null>(null)
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const captureOpen = ref(false)
+// 往下看列表时把「+」收起来，免得挡住右侧的操作按钮
+const captureHidden = ref(false)
+let lastScrollY = 0
+
+const onWindowScroll = () => {
+  const y = window.scrollY
+  if (y < 32) captureHidden.value = false
+  else if (Math.abs(y - lastScrollY) > 8) captureHidden.value = y > lastScrollY
+  lastScrollY = y
+}
 
 function showToast(state: ToastState, duration: number) {
   toast.value = state
@@ -200,6 +211,8 @@ watch(
   () => route.name,
   () => {
     captureOpen.value = false
+    captureHidden.value = false
+    lastScrollY = 0
   }
 )
 
@@ -210,6 +223,7 @@ onMounted(() => {
   window.addEventListener('app-error', onAppError as EventListener)
   window.addEventListener('app-toast', onAppToast as EventListener)
   window.addEventListener('open-capture', onOpenCapture)
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
 })
 
 onUnmounted(() => {
@@ -217,6 +231,7 @@ onUnmounted(() => {
   window.removeEventListener('app-error', onAppError as EventListener)
   window.removeEventListener('app-toast', onAppToast as EventListener)
   window.removeEventListener('open-capture', onOpenCapture)
+  window.removeEventListener('scroll', onWindowScroll)
   if (toastTimer) clearTimeout(toastTimer)
 })
 
@@ -242,11 +257,10 @@ const showNavigation = computed(() => !isFocusedPage.value)
 const backTarget = computed(() => {
   switch (route.name) {
     case 'items-inbox':
-    case 'items-someday':
       return '/items'
     case 'items-project-create':
       if (route.query.from === 'inbox') return '/items/inbox'
-      if (route.query.from === 'someday') return '/items/someday'
+      if (route.query.from === 'someday') return '/items?view=someday'
       return '/items?view=projects'
     case 'items-project-detail':
       return '/items?view=projects'
@@ -261,7 +275,7 @@ const backTarget = computed(() => {
 })
 
 // 只在列表类页面提供捕获入口，表单与干预流程里不打扰
-const CAPTURE_ROUTE_NAMES = ['home', 'items', 'items-inbox', 'items-someday', 'history-overview']
+const CAPTURE_ROUTE_NAMES = ['home', 'items', 'items-inbox', 'history-overview']
 
 const showCapture = computed(
   () => !isFocusedPage.value && CAPTURE_ROUTE_NAMES.includes(route.name as string)
@@ -275,13 +289,7 @@ interface NavigationItem {
   isActive: boolean
 }
 
-const ITEM_ROUTE_NAMES = [
-  'items',
-  'items-inbox',
-  'items-someday',
-  'items-project-create',
-  'items-project-detail'
-]
+const ITEM_ROUTE_NAMES = ['items', 'items-inbox', 'items-project-create', 'items-project-detail']
 
 const navigationItems = computed<NavigationItem[]>(() => {
   return [

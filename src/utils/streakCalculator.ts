@@ -1,5 +1,4 @@
-import type { Task, UrgeLog, CheckInRecord, TaskDayStatus, TaskProgress } from '@/types'
-import { getTaskOutcome, getTaskPhase, getTaskTargetDays } from './taskStatus'
+import type { Task, UrgeLog, CheckInRecord, TaskDayStatus } from '@/types'
 import { getTimeState } from './timeState'
 
 /**
@@ -16,7 +15,7 @@ export function generateDateKey(date: Date): string {
  * 获取指定日期的开始时间戳（本地时间）
  * 统一使用本地时间处理，与时区无关
  */
-export function getDayStartTimestamp(date: Date): number {
+function getDayStartTimestamp(date: Date): number {
   const dateCopy = new Date(date)
   dateCopy.setHours(0, 0, 0, 0)
   return dateCopy.getTime()
@@ -26,7 +25,7 @@ export function getDayStartTimestamp(date: Date): number {
  * 获取指定日期的结束时间戳（本地时间）
  * 统一使用本地时间处理，与时区无关
  */
-export function getDayEndTimestamp(date: Date): number {
+function getDayEndTimestamp(date: Date): number {
   const dateCopy = new Date(date)
   dateCopy.setHours(23, 59, 59, 999)
   return dateCopy.getTime()
@@ -175,121 +174,4 @@ export function calculateTaskStreak(
   }
 
   return streak
-}
-
-/**
- * 获取指定日期范围内的所有日期
- */
-export function getDateRange(startDate: Date, daysCount: number): Date[] {
-  const dates: Date[] = []
-  const currentDate = new Date(startDate)
-
-  for (let i = 0; i < daysCount; i++) {
-    const date = new Date(currentDate)
-    dates.push(date)
-    currentDate.setDate(currentDate.getDate() - 1)
-  }
-
-  return dates.reverse() // 返回从过去到现在的顺序
-}
-
-/**
- * 生成日历数据
- */
-export function generateCalendarData(
-  tasks: Task[],
-  urgeLogs: UrgeLog[],
-  checkInRecords: CheckInRecord[],
-  daysCount: number = 30
-): {
-  days: Array<{
-    dateKey: string
-    date: Date
-    isToday: boolean
-    isPast: boolean
-    taskStates: Record<string, TaskDayStatus> // taskId -> status (只包含非空白状态)
-  }>
-  tasks: Task[]
-} {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const dates = getDateRange(today, daysCount)
-  const now = Date.now()
-
-  const days = dates.map((date) => {
-    const dateKey = generateDateKey(date)
-    const dateTimestamp = date.getTime()
-    const isToday = dateKey === generateDateKey(new Date())
-    const isPast = dateTimestamp < now
-
-    const taskStates: Record<string, TaskDayStatus> = {}
-
-    tasks.forEach((task) => {
-      const status = calculateTaskDayStatus(task, date, urgeLogs, checkInRecords, today)
-      // 只记录非空白状态
-      if (status !== null) {
-        taskStates[task.id] = status
-      }
-    })
-
-    return {
-      dateKey,
-      date,
-      isToday,
-      isPast,
-      taskStates
-    }
-  })
-
-  return { days, tasks }
-}
-
-/**
- * 获取所有任务的进度数据
- */
-export function getTaskProgresses(
-  tasks: Task[],
-  urgeLogs: UrgeLog[],
-  checkInRecords: CheckInRecord[],
-  referenceDate: Date = new Date()
-): TaskProgress[] {
-  const phaseOrder: Record<TaskProgress['phase'], number> = {
-    ACTIVE: 0,
-    UPCOMING: 1,
-    ENDED: 2
-  }
-
-  return tasks
-    .filter((task) => task.isEnabled)
-    .map((task) => {
-      const phase = getTaskPhase(task, referenceDate.getTime())
-      // 已结束的任务从结束日开始回溯，连续天数冻结在结束时的状态
-      const streakReference = phase === 'ENDED' ? new Date(task.endDate) : referenceDate
-      const streak = calculateTaskStreak(
-        task,
-        streakReference,
-        urgeLogs,
-        checkInRecords,
-        referenceDate
-      )
-      const targetDays = getTaskTargetDays(task)
-      const outcome = getTaskOutcome(task, urgeLogs, checkInRecords, referenceDate.getTime())
-
-      return {
-        taskId: task.id,
-        taskName: task.name,
-        taskType: task.type,
-        streakDays: streak,
-        targetDays,
-        phase,
-        outcome,
-        isEnabled: task.isEnabled
-      }
-    })
-    .sort((a, b) => {
-      const phaseDiff = phaseOrder[a.phase] - phaseOrder[b.phase]
-      if (phaseDiff !== 0) return phaseDiff
-      return b.streakDays - a.streakDays
-    })
 }
