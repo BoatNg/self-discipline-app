@@ -901,7 +901,7 @@ describe('取消完成（撤销事项的完成状态）', () => {
     })
   })
 
-  it('委派事项恢复为 waiting；没有计划时间的事项用完成时间兜底', async () => {
+  it('委派事项恢复为 waiting；从收件箱直接完成的恢复回 inbox', async () => {
     const store = useItemStore()
     const waiting = await store.captureToInbox('等张三的材料')
     await store.delegateItem(waiting.id, '张三', T)
@@ -918,13 +918,15 @@ describe('取消完成（撤销事项的完成状态）', () => {
     await store.completeItem(inboxDone.id)
     await store.uncompleteItem(inboxDone.id)
     const restored = store.getItem(inboxDone.id)!
-    expect(restored.status).toBe('actionable')
+    expect(restored.status).toBe('inbox')
     expect(restored.completedAt).toBeNull()
-    expect(restored.scheduledAt).toBeTypeOf('number')
+    expect(restored.scheduledAt).toBeNull()
     expect(db.rows('items').find((r) => r.id === inboxDone.id)).toMatchObject({
-      status: 'actionable',
-      scheduled_at: restored.scheduledAt
+      status: 'inbox',
+      completed_at: null,
+      scheduled_at: null
     })
+    expect(store.inboxItems.map((i) => i.id)).toEqual([inboxDone.id])
   })
 
   it('取消完成会清除项目停滞；已归档项目会重新打开', async () => {

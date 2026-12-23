@@ -20,6 +20,14 @@
     </span>
     <p class="min-w-0 flex-1 break-words py-3">{{ message }}</p>
     <button
+      v-if="actionLabel"
+      type="button"
+      class="-mr-1 flex min-h-[44px] shrink-0 items-center px-1.5 text-[14px] font-medium text-primary-700"
+      @click="$emit('action')"
+    >
+      {{ actionLabel }}
+    </button>
+    <button
       type="button"
       aria-label="关闭提示"
       class="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-calm-500"
@@ -42,8 +50,8 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ message: string; tone: 'success' | 'error' }>()
-defineEmits<{ close: [] }>()
+defineProps<{ message: string; tone: 'success' | 'error'; actionLabel?: string }>()
+defineEmits<{ close: []; action: [] }>()
 </script>
 
 <style scoped>

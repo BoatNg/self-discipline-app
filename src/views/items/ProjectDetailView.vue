@@ -160,7 +160,7 @@ import {
   formatFullDateTime,
   formatMonthDay
 } from '@/utils/scheduleGroups'
-import { notifyError } from '@/utils/notify'
+import { notifyError, notifyToast } from '@/utils/notify'
 import type { Item } from '@/types'
 
 const route = useRoute()
@@ -268,12 +268,31 @@ async function saveNextAction() {
   }
 }
 
+async function undoComplete(itemId: string) {
+  try {
+    await store.uncompleteItem(itemId)
+    notifyToast('已撤销，事项回到下一步', { tone: 'success' })
+  } catch (err) {
+    notifyError(err, '撤销失败，请稍后重试')
+  }
+}
+
 async function completeNext(item: Item) {
   if (completingId.value) return
   completingId.value = item.id
   try {
-    await store.completeItem(item.id)
+    const result = await store.completeItem(item.id)
     // 只有完成项目最后一条下一步时，pendingFollowUpProjects 才会驱动 FollowUpModal 弹出
+    if (!result.needsFollowUp) {
+      notifyToast(`已完成「${item.content}」`, {
+        tone: 'success',
+        actionLabel: '撤销',
+        duration: 6000,
+        onAction: () => {
+          void undoComplete(item.id)
+        }
+      })
+    }
   } catch (err) {
     notifyError(err, '完成事项失败，请稍后重试')
   } finally {

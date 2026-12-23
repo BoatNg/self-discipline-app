@@ -345,8 +345,9 @@ export const useItemStore = defineStore('items', () => {
 
   /**
    * 取消完成：把已完成事项恢复到未完成（待办）状态。
-   * - 原来在等别人（waitingFor + followUpAt 都在）→ 恢复 waiting，否则恢复 actionable
-   * - 没有计划时间的 → 用完成时间兜底，保证回到同一天记录
+   * - 原来在等别人（waitingFor + followUpAt 都在）→ 恢复 waiting；
+   *   从收件箱直接完成的（无计划时间、无项目）→ 回到 inbox；其余 → 恢复 actionable
+   * - 没有计划时间的 actionable → 用完成时间兜底，保证回到同一天记录
    * - 所属项目若已归档 → 重新打开；已停滞 → 清除停滞
    */
   async function uncompleteItem(id: string): Promise<void> {
@@ -354,8 +355,14 @@ export const useItemStore = defineStore('items', () => {
     if (!item) throw new Error('事项不存在')
     if (item.status !== 'done') throw new Error('只有已完成的事项可以取消完成')
 
-    const restoredStatus: 'waiting' | 'actionable' =
-      item.waitingFor && item.followUpAt !== null ? 'waiting' : 'actionable'
+    const hasWaiting = !!(item.waitingFor && item.followUpAt !== null)
+    // 没有计划时间、也没有归属项目的已完成事项（两分钟内从收件箱完成）→ 回到收件箱
+    const restoreInbox = !hasWaiting && item.projectId === null && item.scheduledAt === null
+    const restoredStatus: 'waiting' | 'actionable' | 'inbox' = hasWaiting
+      ? 'waiting'
+      : restoreInbox
+        ? 'inbox'
+        : 'actionable'
     const restoredScheduledAt =
       restoredStatus === 'actionable'
         ? (item.scheduledAt ?? item.completedAt ?? Date.now())

@@ -159,6 +159,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'
+import { notifyError, notifyToast } from '@/utils/notify'
 import type { Item } from '@/types'
 
 type PanelMode = 'schedule' | 'delegate'
@@ -217,8 +218,35 @@ async function run(action: () => Promise<unknown>, fallback: string): Promise<bo
   }
 }
 
+async function undoComplete(itemId: string) {
+  try {
+    await store.uncompleteItem(itemId)
+    notifyToast('已撤销，事项回到收件箱', { tone: 'success' })
+  } catch (err) {
+    notifyError(err, '撤销失败，请稍后重试')
+  }
+}
+
 async function completeItem(item: Item) {
-  await run(() => store.completeItem(item.id), '完成事项失败，请重试')
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await store.completeItem(item.id)
+    activePanel.value = null
+    notifyToast(`已完成「${item.content}」`, {
+      tone: 'success',
+      actionLabel: '撤销',
+      duration: 6000,
+      onAction: () => {
+        void undoComplete(item.id)
+      }
+    })
+  } catch (err) {
+    error.value = (err as Error).message || '完成事项失败，请重试'
+  } finally {
+    busy.value = false
+  }
 }
 
 async function toSomeday(item: Item) {

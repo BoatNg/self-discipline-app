@@ -109,7 +109,14 @@
     <!-- 全局提示条 -->
     <div class="toast-stack">
       <Transition name="toast">
-        <ToastCard v-if="notice" :message="notice" tone="error" @close="notice = ''" />
+        <ToastCard
+          v-if="toast"
+          :message="toast.message"
+          :tone="toast.tone"
+          :action-label="toast.actionLabel"
+          @action="runToastAction"
+          @close="toast = null"
+        />
       </Transition>
     </div>
   </div>
@@ -130,19 +137,59 @@ const route = useRoute()
 const store = useUrgeStore()
 const itemStore = useItemStore()
 
-const notice = ref('')
-let noticeTimer: ReturnType<typeof setTimeout> | null = null
+interface ToastState {
+  message: string
+  tone: 'success' | 'error'
+  actionLabel?: string
+  action?: () => void
+}
+
+interface AppToastDetail {
+  message: string
+  tone?: 'success' | 'error'
+  actionLabel?: string
+  onAction?: () => void
+  duration?: number
+}
+
+const toast = ref<ToastState | null>(null)
+let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const captureOpen = ref(false)
+
+function showToast(state: ToastState, duration: number) {
+  toast.value = state
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toast.value = null
+  }, duration)
+}
 
 const onAppError = (event: Event) => {
   const detail = (event as CustomEvent<string>).detail
   if (!detail) return
-  notice.value = detail
-  if (noticeTimer) clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => {
-    notice.value = ''
-  }, 4000)
+  showToast({ message: detail, tone: 'error' }, 4000)
+}
+
+const onAppToast = (event: Event) => {
+  const detail = (event as CustomEvent<AppToastDetail>).detail
+  if (!detail?.message) return
+  showToast(
+    {
+      message: detail.message,
+      tone: detail.tone ?? 'success',
+      actionLabel: detail.actionLabel,
+      action: detail.onAction
+    },
+    detail.duration ?? 4000
+  )
+}
+
+const runToastAction = () => {
+  const action = toast.value?.action
+  if (toastTimer) clearTimeout(toastTimer)
+  toast.value = null
+  action?.()
 }
 
 const onOpenCapture = () => {
@@ -161,14 +208,16 @@ let stopTrackingViewport: (() => void) | null = null
 onMounted(() => {
   stopTrackingViewport = trackVisualViewport()
   window.addEventListener('app-error', onAppError as EventListener)
+  window.addEventListener('app-toast', onAppToast as EventListener)
   window.addEventListener('open-capture', onOpenCapture)
 })
 
 onUnmounted(() => {
   stopTrackingViewport?.()
   window.removeEventListener('app-error', onAppError as EventListener)
+  window.removeEventListener('app-toast', onAppToast as EventListener)
   window.removeEventListener('open-capture', onOpenCapture)
-  if (noticeTimer) clearTimeout(noticeTimer)
+  if (toastTimer) clearTimeout(toastTimer)
 })
 
 const currentTitle = computed(() => {
