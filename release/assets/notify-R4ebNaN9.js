@@ -1,0 +1,1 @@
+function s(t,n="操作失败，请稍后重试"){const o=t instanceof Error&&t.message?t.message:n;window.dispatchEvent(new CustomEvent("app-error",{detail:o}))}function a(t,n={}){window.dispatchEvent(new CustomEvent("app-toast",{detail:{message:t,...n}}))}export{a,s as n};
