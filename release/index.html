@@ -34,10 +34,266 @@
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
 
     <title>一念 - 冲动管理工具</title>
-    <script type="module" crossorigin src="/assets/index-CgpSz-fR.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-D5ErBgf2.css">
-  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
+    <script type="module" crossorigin src="/assets/index-B-LfPsu7.js"></script>
+    <link rel="stylesheet" data-app-css media="print" onload="this.media='all'" crossorigin href="/assets/index-CG2yRc7W.css">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js" defer></script></head>
   <body>
+<!-- 开屏：由 scripts/splash-plugin.mjs 注入页面。必须自带样式和脚本，主程序没下载完时也要能显示 -->
+<style>
+  #splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: hidden;
+    background: linear-gradient(#0b271f, #164c3c 58%, #1b5f4b);
+    color: #dcf0e7;
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    transition: opacity 0.6s ease;
+  }
+  #splash.is-done {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #splash svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    animation: sp-in 0.9s ease both;
+  }
+  #splash .sp-moon {
+    transition: opacity 2s ease, transform 3s ease;
+  }
+  #splash .sp-halo {
+    transform-origin: 195px 262px;
+    animation: sp-breathe 6s ease-in-out infinite;
+  }
+  #splash .sp-glints {
+    transition: opacity 2s ease;
+  }
+  #splash .sp-glints ellipse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sp-glint var(--t) ease-in-out var(--d) infinite alternate;
+  }
+  #splash .sp-wave {
+    animation: sp-drift var(--t) linear infinite;
+  }
+  #splash .sp-mist {
+    opacity: 0;
+    transition: opacity 2.4s ease;
+  }
+  #splash .sp-mist ellipse {
+    animation: sp-mist var(--t) ease-in-out infinite alternate;
+  }
+  #splash[data-state='slow'] .sp-mist {
+    opacity: 0.75;
+  }
+  #splash[data-state='failed'] .sp-mist {
+    opacity: 1;
+  }
+  #splash[data-state='failed'] .sp-moon {
+    opacity: 0.28;
+    transform: translateY(26px);
+  }
+  #splash[data-state='failed'] .sp-glints {
+    opacity: 0.12;
+  }
+  #splash .sp-foot {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    min-height: 116px;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    text-align: center;
+  }
+  #splash p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  #splash button {
+    min-height: 48px;
+    margin-top: 16px;
+    padding: 0 32px;
+    border: 0;
+    border-radius: 999px;
+    background: #fff;
+    color: #164c3c;
+    font: 600 16px/1 inherit;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  #splash button[hidden] {
+    display: none;
+  }
+  #splash button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+  @keyframes sp-in {
+    from { opacity: 0; }
+  }
+  @keyframes sp-breathe {
+    50% { opacity: 0.45; transform: scale(1.12); }
+  }
+  @keyframes sp-glint {
+    from { opacity: 0.85; transform: none; }
+    to { opacity: 0.25; transform: translateX(var(--x)) scaleX(0.45); }
+  }
+  @keyframes sp-drift {
+    to { transform: translateX(390px); }
+  }
+  @keyframes sp-mist {
+    from { transform: translateX(-70px); }
+    to { transform: translateX(70px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #splash,
+    #splash * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+<div id="splash" data-state="loading">
+  <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- 让月亮边缘像毛笔晕开，而不是标准圆 -->
+      <filter id="sp-ink" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="7" />
+        <feDisplacementMap in="SourceGraphic" scale="9" />
+        <feGaussianBlur stdDeviation="0.9" />
+      </filter>
+      <radialGradient id="sp-halo">
+        <stop offset="0.42" stop-color="#b9e1d0" stop-opacity="0.34" />
+        <stop offset="1" stop-color="#b9e1d0" stop-opacity="0" />
+      </radialGradient>
+      <radialGradient id="sp-disc" cx="0.4" cy="0.36" r="0.72">
+        <stop offset="0" stop-color="#f7f8f7" />
+        <stop offset="1" stop-color="#b9e1d0" />
+      </radialGradient>
+      <linearGradient id="sp-far" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2f8f73" stop-opacity="0.6" />
+        <stop offset="1" stop-color="#2f8f73" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="sp-near" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0b271f" stop-opacity="0.85" />
+        <stop offset="1" stop-color="#0b271f" stop-opacity="0.08" />
+      </linearGradient>
+      <radialGradient id="sp-fog">
+        <stop offset="0" stop-color="#8acbb4" stop-opacity="0.62" />
+        <stop offset="1" stop-color="#8acbb4" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <g class="sp-moon">
+      <circle class="sp-halo" cx="195" cy="262" r="132" fill="url(#sp-halo)" />
+      <circle cx="195" cy="262" r="58" fill="url(#sp-disc)" filter="url(#sp-ink)" />
+    </g>
+    <path fill="url(#sp-far)" d="M-1170 500V470C-800 420-560 470-330 440C-190 420-120 388-40 402C30 414 60 446 120 450C190 454 230 420 290 396C340 376 400 384 460 412C560 456 760 420 900 450S1300 440 1560 470V500Z" />
+    <path fill="url(#sp-near)" d="M-1170 504V480C-700 470-420 482-220 462C-120 452-60 430-10 440C40 450 70 484 140 494C230 504 300 482 350 462C400 444 450 450 520 470C700 500 1100 470 1560 488V504Z" />
+    <g class="sp-glints" fill="#dcf0e7">
+      <ellipse cx="198" cy="520" rx="40" ry="2.2" style="--t:3.20s;--d:-0.0s;--x:7px" />
+      <ellipse cx="192" cy="533" rx="58" ry="2.4" style="--t:3.75s;--d:-1.3s;--x:-7px" />
+      <ellipse cx="198" cy="547" rx="34" ry="2" style="--t:4.30s;--d:-2.6s;--x:7px" />
+      <ellipse cx="192" cy="561" rx="50" ry="2.3" style="--t:4.85s;--d:-3.9s;--x:-7px" />
+      <ellipse cx="198" cy="577" rx="26" ry="1.8" style="--t:5.40s;--d:-5.2s;--x:7px" />
+      <ellipse cx="192" cy="593" rx="38" ry="2" style="--t:5.95s;--d:-6.5s;--x:-7px" />
+      <ellipse cx="198" cy="611" rx="18" ry="1.6" style="--t:6.50s;--d:-7.8s;--x:7px" />
+    </g>
+    <path class="sp-wave" style="--t: 19s" fill="#1b5f4b" fill-opacity="0.75" d="M-1170 636q97.5-18 195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0V1400H-1170Z" />
+    <path class="sp-wave" style="--t: 13s" fill="#164c3c" fill-opacity="0.85" d="M-1170 660q97.5-14 195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0V1400H-1170Z" />
+    <path class="sp-wave" style="--t: 9s" fill="#113b2f" d="M-1170 684q97.5-10 195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0t195 0V1400H-1170Z" />
+    <g class="sp-mist" fill="url(#sp-fog)">
+      <ellipse style="--t: 11s" cx="130" cy="292" rx="260" ry="46" />
+      <ellipse style="--t: 15s" cx="290" cy="246" rx="230" ry="34" />
+      <ellipse style="--t: 9s" cx="200" cy="462" rx="420" ry="52" />
+    </g>
+  </svg>
+  <div class="sp-foot">
+    <p role="status">正在打开</p>
+    <button type="button" hidden>重新加载</button>
+  </div>
+</div>
+<script>
+  ;(function () {
+    var root = document.getElementById('splash')
+    var text = root.querySelector('p')
+    var button = root.querySelector('button')
+    var timers = []
+    var done = false
+
+    function show(state, message) {
+      if (done) return
+      timers.forEach(clearTimeout)
+      timers = []
+      root.setAttribute('data-state', state)
+      button.hidden = state !== 'failed'
+      if (state === 'loading') {
+        text.textContent = '正在打开'
+        timers = [
+          setTimeout(function () {
+            root.setAttribute('data-state', 'slow')
+            text.textContent = '网络有点慢，还在加载'
+          }, 5000),
+          setTimeout(function () {
+            show('failed')
+          }, 15000)
+        ]
+      } else if (state === 'slow') {
+        text.textContent = '网络有点慢，还在加载'
+      } else {
+        text.textContent =
+          navigator.onLine === false
+            ? '网络断开了，连上后再试'
+            : message || '一直没连上，检查网络后再试'
+      }
+    }
+
+    function finish() {
+      if (done) return
+      done = true
+      timers.forEach(clearTimeout)
+      window.removeEventListener('error', onLoadError, true)
+      root.classList.add('is-done')
+      setTimeout(function () {
+        root.remove()
+      }, 700)
+    }
+
+    // 样式是异步加载的，没到位就撤开屏会露出没排版的页面
+    function hide() {
+      var css = document.querySelector('link[data-app-css][media="print"]')
+      if (css) css.addEventListener('load', hide, { once: true })
+      else finish()
+    }
+
+    // 主程序或主样式下载失败
+    function onLoadError(event) {
+      var el = event.target
+      if (!el || !el.matches) return
+      if (el.matches('script[type="module"], link[data-app-css]')) show('failed')
+    }
+
+    var api = {
+      show: show,
+      hide: hide,
+      reload: function () {
+        location.reload()
+      }
+    }
+    window.__splash = api
+    window.addEventListener('error', onLoadError, true)
+    button.addEventListener('click', function () {
+      api.reload()
+    })
+    show('loading')
+  })()
+</script>
+
     <div id="app"></div>
   </body>
 </html>
