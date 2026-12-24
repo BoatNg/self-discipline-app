@@ -152,4 +152,56 @@ describe('下滑关闭面板', () => {
     await drag(400, 560)
     expect(wrapper!.emitted('close')).toBeUndefined()
   })
+
+  it('从滚轮等内部滚动区域下拉：面板不动、不拦截滚动、不关闭；从面板空白处下拉仍可关闭', async () => {
+    wrapper = mount(
+      {
+        components: { BaseSheet },
+        template: `<BaseSheet label="带滚轮面板"><div data-sheet-drag-ignore id="inner">滚轮</div></BaseSheet>`
+      },
+      { attachTo: document.body }
+    )
+    const inner = document.getElementById('inner')!
+    const moveFromInner = touch('touchmove', 560)
+    inner.dispatchEvent(touch('touchstart', 400))
+    inner.dispatchEvent(moveFromInner)
+    await nextTick()
+    expect(panel().style.transform).toBe('')
+    expect(moveFromInner.defaultPrevented).toBe(false)
+    inner.dispatchEvent(touch('touchend', 560))
+    await nextTick()
+    expect(wrapper!.findComponent(BaseSheet).emitted('close')).toBeUndefined()
+
+    // 面板自身下拉仍然生效
+    await drag(400, 560)
+    expect(wrapper!.findComponent(BaseSheet).emitted('close')).toHaveLength(1)
+  })
+
+  it('时间选择器里下拉小时滚轮不拖动面板、不关闭；下拉面板标题区仍可关闭', async () => {
+    wrapper = mount(DateTimePicker, {
+      props: { id: 'picker-wheel', modelValue: Date.now() },
+      attachTo: document.body
+    })
+    await wrapper.find('#picker-wheel').trigger('click')
+    const wheel = panel().querySelector('#dtp-hour') as HTMLElement
+    expect(wheel).toBeTruthy()
+
+    const move = touch('touchmove', 560)
+    wheel.dispatchEvent(touch('touchstart', 400))
+    wheel.dispatchEvent(move)
+    await nextTick()
+    expect(panel().style.transform).toBe('')
+    expect(move.defaultPrevented).toBe(false)
+    wheel.dispatchEvent(touch('touchend', 560))
+    await nextTick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+
+    // 抓住面板标题文字区域下拉 → 面板关闭
+    const titleEl = panel().querySelector('h2, p') as HTMLElement
+    titleEl.dispatchEvent(touch('touchstart', 400))
+    titleEl.dispatchEvent(touch('touchmove', 560))
+    titleEl.dispatchEvent(touch('touchend', 560))
+    await nextTick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
 })

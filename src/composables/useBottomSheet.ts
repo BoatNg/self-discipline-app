@@ -60,8 +60,30 @@ export function useBottomSheet(onClose: () => void, isOpen?: Ref<boolean>) {
   if (isOpen) watch(isOpen, setLocked)
   onBeforeUnmount(() => setLocked(false))
 
+  /**
+   * 内部自己吃纵向滚动的区域（时间滚轮、嵌套滚动列表等）不触发面板下拉关闭，
+   * 否则在滚轮上往下划会变成整个面板跟着往下走，还会 preventDefault 掉滚轮滚动。
+   */
+  function isInnerScrollTarget(target: EventTarget | null): boolean {
+    const panel = panelRef.value
+    if (!panel || !(target instanceof Element)) return false
+    let el: Element | null = target
+    while (el && el !== panel) {
+      if (el.hasAttribute('data-sheet-drag-ignore')) return true
+      if (el instanceof HTMLElement) {
+        const { overflowY } = window.getComputedStyle(el)
+        if (/(auto|scroll)/.test(overflowY) && el.scrollHeight > el.clientHeight) return true
+      }
+      el = el.parentElement
+    }
+    return false
+  }
+
   function onTouchStart(event: TouchEvent) {
+    tracking = false
+    dragY.value = 0
     if (event.touches.length !== 1) return
+    if (isInnerScrollTarget(event.target)) return
     if ((panelRef.value?.scrollTop ?? 0) > 0) return
     startY = event.touches[0].clientY
     tracking = true

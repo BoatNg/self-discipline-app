@@ -94,7 +94,7 @@
 
             <div v-else class="flex shrink-0 items-center">
               <button
-                v-if="entry.kind === 'item' && entry.state === 'done'"
+                v-if="entry.kind === 'item' && entry.state === 'done' && !isPastSelectedDay"
                 type="button"
                 class="flex min-h-[44px] items-center px-1.5 text-[13px] text-primary-700"
                 :aria-label="`取消完成：${entry.title}`"
@@ -188,6 +188,9 @@ const days = computed(() =>
 
 const selectedDay = computed(() => days.value.find((day) => day.dateKey === selectedKey.value))
 
+// 过去日期的事项已完成即定格为历史，不允许再取消完成（今天仍可撤销）
+const isPastSelectedDay = computed(() => selectedKey.value < generateDateKey(new Date()))
+
 const selectedLabel = computed(() => {
   const date = selectedDay.value?.date
   if (!date) return ''
@@ -218,9 +221,10 @@ const goToday = () => {
 
 const entryKey = (entry: DayEntry) => `${entry.kind}:${entry.id}`
 
-// 记录页只展示状态，同时提供撤销入口：事项可取消完成 / 删除，打卡任务可取消当天打卡
-// 所有改动都需行内二次确认，避免误触
+// 记录页只展示状态，同时提供撤销入口：今天的事项可取消完成，事项可删除，打卡任务可取消打卡
+// 所有改动都需行内二次确认，避免误触；过去日期不允许取消完成
 const startConfirm = (entry: DayEntry, action: ConfirmAction) => {
+  if (action === 'uncomplete' && isPastSelectedDay.value) return
   pending.value = {
     key: entryKey(entry),
     action,
@@ -254,6 +258,10 @@ const isCancelableCheckIn = (entry: DayEntry): boolean => {
 const confirmAction = async (entry: DayEntry) => {
   const current = pending.value
   if (!current || current.key !== entryKey(entry) || workingId.value) return
+  if (current.action === 'uncomplete' && isPastSelectedDay.value) {
+    pending.value = null
+    return
+  }
   workingId.value = entry.id
   try {
     if (current.action === 'delete') {

@@ -1068,6 +1068,67 @@ describe('日程编辑与设置清空（含事项域）', () => {
     await waitText('今天还没有安排')
   })
 
+  it('记录页过去日期的事项不提供取消完成，回到今天仍提供', async () => {
+    const yesterday = new Date()
+    yesterday.setHours(12, 0, 0, 0)
+    yesterday.setDate(yesterday.getDate() - 1)
+    db.seed('items', [
+      {
+        id: 'i-yesterday-done',
+        owner_id: 'user-1',
+        content: '昨天做完的事',
+        status: 'done',
+        project_id: null,
+        scheduled_at: yesterday.getTime() - 3600_000,
+        is_hard_time: false,
+        waiting_for: null,
+        follow_up_at: null,
+        created_at: Date.now() - 2 * DAY,
+        completed_at: yesterday.getTime()
+      },
+      {
+        id: 'i-today-done',
+        owner_id: 'user-1',
+        content: '今天做完的事',
+        status: 'done',
+        project_id: null,
+        scheduled_at: todayAt(0, 30),
+        is_hard_time: false,
+        waiting_for: null,
+        follow_up_at: null,
+        created_at: Date.now() - 2 * DAY,
+        completed_at: Date.now()
+      }
+    ])
+
+    await mountAppSignedIn('/history')
+    await waitText('今天做完的事')
+    expect(wrapper!.find('button[aria-label="取消完成：今天做完的事"]').exists()).toBe(true)
+
+    // 切到昨天（1 号时昨天在上个月，先翻上个月）
+    const now = new Date()
+    if (yesterday.getMonth() !== now.getMonth()) {
+      await wrapper!.find('[aria-label="上个月"]').trigger('click')
+      await nextTick()
+    }
+    const yesterdayBtn = wrapper!
+      .findAll('button.day')
+      .find((b) => b.text() === String(yesterday.getDate()))
+    expect(yesterdayBtn).toBeTruthy()
+    await yesterdayBtn!.trigger('click')
+    await waitText('昨天做完的事')
+    expect(wrapper!.text()).toContain('已完成')
+    expect(wrapper!.find('button[aria-label="取消完成：昨天做完的事"]').exists()).toBe(false)
+    expect(db.rows('items').find((r) => r.id === 'i-yesterday-done')).toMatchObject({
+      status: 'done'
+    })
+
+    // 点回今天（aria-current="date"）恢复取消完成入口
+    await wrapper!.find('button.day[aria-current="date"]').trigger('click')
+    await waitText('今天做完的事')
+    expect(wrapper!.find('button[aria-label="取消完成：今天做完的事"]').exists()).toBe(true)
+  })
+
   it('设置页显示事项数量，清除数据同时清空 projects 与 items', async () => {
     db.seed('projects', [
       {

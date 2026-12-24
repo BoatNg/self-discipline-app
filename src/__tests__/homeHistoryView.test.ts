@@ -282,6 +282,64 @@ describe('记录页月历', () => {
     expect(wrapper.find('button[aria-label="删除事项：交报告"]').exists()).toBe(true)
   })
 
+  it('过去日期的事项不允许取消完成；今天的事项仍可取消完成', async () => {
+    useItemStore().items = [
+      {
+        id: 'i-yesterday',
+        content: '做中午饭',
+        status: 'done',
+        projectId: null,
+        scheduledAt: midnight(-1) + 8 * 3600_000,
+        isHardTime: false,
+        waitingFor: null,
+        followUpAt: null,
+        createdAt: 1,
+        completedAt: midnight(-1) + 12 * 3600_000
+      },
+      {
+        id: 'i-today',
+        content: '今天已完成的事',
+        status: 'done',
+        projectId: null,
+        scheduledAt: midnight(0) + 3600_000,
+        isHardTime: false,
+        waitingFor: null,
+        followUpAt: null,
+        createdAt: 1,
+        completedAt: midnight(0) + 3600_000
+      }
+    ]
+    const wrapper = mountView(HistoryOverviewView)
+    // 默认今天：可以看到取消完成
+    expect(wrapper.find('button[aria-label="取消完成：今天已完成的事"]').exists()).toBe(true)
+
+    const selectDate = async (ts: number) => {
+      const target = new Date(ts)
+      const now = new Date()
+      if (
+        target.getMonth() !== now.getMonth() ||
+        target.getFullYear() !== now.getFullYear()
+      ) {
+        await wrapper.find('[aria-label="上个月"]').trigger('click')
+      }
+      const dayBtn = wrapper
+        .findAll('button.day')
+        .find((b) => b.text() === String(target.getDate()))
+      expect(dayBtn).toBeTruthy()
+      await dayBtn!.trigger('click')
+    }
+
+    await selectDate(midnight(-1) + 12 * 3600_000)
+    expect(wrapper.text()).toContain('做中午饭')
+    expect(wrapper.text()).toContain('已完成')
+    expect(wrapper.find('button[aria-label="取消完成：做中午饭"]').exists()).toBe(false)
+    // 删除入口不受限制
+    expect(wrapper.find('button[aria-label="删除事项：做中午饭"]').exists()).toBe(true)
+
+    await selectDate(midnight(0) + 3600_000)
+    expect(wrapper.find('button[aria-label="取消完成：今天已完成的事"]').exists()).toBe(true)
+  })
+
   it('打卡类任务当天有成功打卡时显示取消打卡入口；克类任务没有', () => {
     const now = new Date()
     const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(

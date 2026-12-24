@@ -4,6 +4,7 @@
     class="wheel"
     role="listbox"
     tabindex="0"
+    data-sheet-drag-ignore
     :aria-label="label"
     @scroll.passive="onScroll"
     @keydown.up.prevent="step(-1)"
