@@ -257,6 +257,9 @@ describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读
     await pressEnterOnBodyInput('#capture-input')
     await waitBodyText('已记下，收件箱 1 条')
     expect(captureInput.value).toBe('')
+    // 回车保存后不失焦、不禁用输入框（否则移动端会收起输入法，无法连续录入）
+    expect(captureInput.disabled).toBe(false)
+    expect(document.activeElement).toBe(captureInput)
 
     await setBodyInput('#capture-input', '约牙医')
     await pressEnterOnBodyInput('#capture-input')
@@ -512,6 +515,14 @@ describe('项目冒烟：创建 → 标识 → 完成 #next 追问 → 归档', 
 
     await waitPath('/items')
     await waitText('推进中')
+    await waitText('下一步：约中介看房')
+
+    // 有项目后，新建入口是列表末行（仅一个），仍可进入创建页
+    expect(wrapper!.findAll('button').filter((b) => b.text() === '新建项目')).toHaveLength(1)
+    expect(findButton('新建项目').classes()).not.toContain('btn-secondary')
+    await findButton('新建项目').trigger('click')
+    await waitPath('/items/project/create')
+    await router.push('/items?view=projects')
     await waitText('下一步：约中介看房')
 
     const projectRow = db.rows('projects')[0]

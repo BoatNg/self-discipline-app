@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- 停滞的项目置顶 -->
-    <section v-if="index.stalled.length > 0" class="mb-5">
+    <section v-if="index.stalled.length > 0" :class="index.active.length > 0 ? 'mb-5' : ''">
       <h2 class="text-[14px] font-medium text-clay-600">停滞</h2>
       <ul class="divide-y divide-calm-200">
         <li v-for="entry in index.stalled" :key="entry.project.id">
@@ -15,7 +15,7 @@
       </ul>
     </section>
 
-    <section v-if="index.active.length > 0" class="mb-5">
+    <section v-if="index.active.length > 0">
       <h2 class="text-[14px] font-medium text-calm-500">推进中</h2>
       <ul class="divide-y divide-calm-200">
         <li v-for="entry in index.active" :key="entry.project.id">
@@ -40,9 +40,31 @@
       art="seed"
       :title="store.projects.length === 0 ? '还没有项目' : '没有推进中的项目'"
       hint="两步以上的事，先写清怎样算完"
-    />
+    >
+      <button type="button" class="btn-secondary" @click="openCreate">新建项目</button>
+    </EmptyState>
 
-    <button type="button" class="btn-secondary w-full" @click="openCreate">新建项目</button>
+    <!-- 有项目时作为列表的最后一行，不与项目抢视线 -->
+    <button
+      v-else
+      type="button"
+      class="flex min-h-[56px] w-full items-center gap-2 border-t border-calm-200 text-left text-[15px] font-medium text-primary-700 active:text-primary-800"
+      @click="openCreate"
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M8 3v10M3 8h10" />
+      </svg>
+      新建项目
+    </button>
 
     <section v-if="index.archived.length > 0" class="mt-6">
       <button
