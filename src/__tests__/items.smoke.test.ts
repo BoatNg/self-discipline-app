@@ -1112,3 +1112,55 @@ describe('日程编辑与设置清空（含事项域）', () => {
     await waitText('0 条事项')
   })
 })
+
+describe('首页事项冒烟：完成 / 撤销 / 项目追问', () => {
+  it('在首页完成今日与逾期事项，项目最后一步完成后就地追问', async () => {
+    const base = {
+      owner_id: 'user-1',
+      status: 'actionable',
+      project_id: null,
+      is_hard_time: false,
+      waiting_for: null,
+      follow_up_at: null,
+      created_at: 1,
+      completed_at: null
+    }
+    db.seed('projects', [
+      {
+        id: 'p1',
+        owner_id: 'user-1',
+        title: '换房',
+        outcome: '拿到房产证',
+        stalled_since: null,
+        created_at: 1,
+        completed_at: null,
+        archived: false
+      }
+    ])
+    db.seed('items', [
+      { ...base, id: 'a', content: '搞卫生', scheduled_at: yesterdayAt(9) },
+      { ...base, id: 'b', content: '约中介', project_id: 'p1', scheduled_at: todayAt(12) }
+    ])
+    const statusOf = (id: string) => db.rows('items').find((r) => r.id === id)!.status
+
+    await mountAppSignedIn('/')
+    await waitText('今日事项')
+    await waitText('逾期 1 天')
+
+    await wrapper!.find('button[aria-label="完成：搞卫生"]').trigger('click')
+    await waitText('已完成「搞卫生」')
+    expect(statusOf('a')).toBe('done')
+    await findButton('撤销').trigger('click')
+    await vi.waitFor(() => {
+      expect(statusOf('a')).toBe('actionable')
+      expect(wrapper!.find('button[aria-label="完成：搞卫生"]').exists()).toBe(true)
+    }, WAIT)
+
+    await wrapper!.find('button[aria-label="完成：约中介"]').trigger('click')
+    await waitBodyText('「换房」的下一个动作是什么？')
+    findBodyButton('暂时想不出').click()
+    await waitGone('[role="dialog"][aria-label="项目下一个动作"]')
+    expect(db.rows('projects')[0].stalled_since).toBeTruthy()
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+})

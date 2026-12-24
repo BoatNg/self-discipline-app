@@ -11,7 +11,7 @@ import HomeView from '@/views/HomeView.vue'
 import HistoryOverviewView from '@/views/HistoryOverviewView.vue'
 import { useItemStore } from '@/stores/useItemStore'
 import { useUrgeStore } from '@/stores/useUrgeStore'
-import type { Task } from '@/types'
+import type { Item, Task } from '@/types'
 
 const DAY = 24 * 60 * 60 * 1000
 let pinia: Pinia
@@ -58,6 +58,20 @@ const task = (patch: Partial<Task>): Task => ({
   ...patch
 })
 
+const item = (patch: Partial<Item>): Item => ({
+  id: 'i',
+  content: '交报告',
+  status: 'actionable',
+  projectId: null,
+  scheduledAt: midnight(0) + DAY / 2,
+  isHardTime: false,
+  waitingFor: null,
+  followUpAt: null,
+  createdAt: 1,
+  completedAt: null,
+  ...patch
+})
+
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
@@ -100,6 +114,59 @@ describe('首页', () => {
       }
     ]
     expect(mountView(HomeView).find('[aria-label="已打卡：读书"]').classes()).toContain('is-done')
+  })
+})
+
+describe('首页今日事项', () => {
+  it('只列今天和逾期（含到期委派），排在我的任务之前', () => {
+    useItemStore().items = [
+      item({ id: '1', content: '今天的事' }),
+      item({ id: '2', content: '逾期的事', scheduledAt: midnight(-2) + DAY / 2 }),
+      item({
+        id: '3',
+        content: '逾期的委派',
+        status: 'waiting',
+        scheduledAt: null,
+        waitingFor: '张三',
+        followUpAt: midnight(-1) + DAY / 2
+      }),
+      item({ id: '4', content: '明天的事', scheduledAt: midnight(1) + DAY / 2 }),
+      item({ id: '5', content: '收件箱的事', status: 'inbox', scheduledAt: null }),
+      item({ id: '6', content: '做完的事', status: 'done', completedAt: Date.now() })
+    ]
+    const wrapper = mountView(HomeView)
+    expect(
+      wrapper.findAll('button[aria-label^="完成："]').map((b) => b.attributes('aria-label'))
+    ).toEqual(['完成：今天的事', '完成：逾期的事', '完成：逾期的委派'])
+    expect(wrapper.text()).toContain('逾期 2 天')
+    expect(wrapper.text().indexOf('今日事项')).toBeLessThan(wrapper.text().indexOf('我的任务'))
+    wrapper.unmount()
+  })
+
+  it('没有事项时显示没有安排，不出现逾期分组', () => {
+    const wrapper = mountView(HomeView)
+    expect(wrapper.text()).toContain('没有安排')
+    expect(wrapper.text()).not.toContain('逾期')
+    expect(wrapper.find('a[href="/items"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('历史遗留的项目追问不在打开首页时弹出', () => {
+    useItemStore().projects = [
+      {
+        id: 'p',
+        title: '换房',
+        outcome: '拿到房产证',
+        stalledSince: null,
+        createdAt: 1,
+        completedAt: null,
+        archived: false
+      }
+    ]
+    expect(useItemStore().pendingFollowUpProjects).toHaveLength(1)
+    const wrapper = mountView(HomeView)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    wrapper.unmount()
   })
 })
 

@@ -7,7 +7,9 @@
       <button type="button" class="pause-btn" @click="startIntervention()">先停 60 秒</button>
     </WaveHero>
 
-    <section class="pb-6 pt-5">
+    <TodayItems />
+
+    <section class="pb-6">
       <div class="flex items-center justify-between">
         <h2 class="text-[17px] font-semibold text-calm-900">我的任务</h2>
         <button
@@ -91,6 +93,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
+import TodayItems from '@/components/items/TodayItems.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import WaveHero from '@/components/WaveHero.vue'
 import { notifyError } from '@/utils/notify'
