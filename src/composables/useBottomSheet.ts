@@ -3,6 +3,22 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 /** 下滑超过这个距离就关闭面板 */
 const DISMISS_DISTANCE = 96
 
+/**
+ * 面板进场 / 退场时长（与 main.css 中 .sheet-enter-active / .sheet-leave-active 对齐）。
+ * 子元素（遮罩与面板）分别做过渡，Vue 自动探测只看根节点，所以这里显式指定毫秒数；
+ * 系统开启「减少动态效果」时压缩到 1ms。
+ */
+export function getSheetTransitionDuration(): { enter: number; leave: number } {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return { enter: 1, leave: 1 }
+  }
+  return { enter: 260, leave: 200 }
+}
+
 let lockCount = 0
 let savedScrollY = 0
 
@@ -57,7 +73,16 @@ export function useBottomSheet(onClose: () => void, isOpen?: Ref<boolean>) {
   }
 
   onMounted(() => setLocked(isOpen?.value ?? true))
-  if (isOpen) watch(isOpen, setLocked)
+  if (isOpen) {
+    watch(isOpen, (open) => {
+      if (!open) {
+        // 关闭瞬间先还原拖拽位移、解锁背景，退场动画从原位滑下
+        tracking = false
+        dragY.value = 0
+      }
+      setLocked(open)
+    })
+  }
   onBeforeUnmount(() => setLocked(false))
 
   /**

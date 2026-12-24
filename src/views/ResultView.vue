@@ -83,7 +83,7 @@
       </div>
     </Teleport>
 
-    <BaseSheet v-if="showTaskSelection" label="关联任务" @close="showTaskSelection = false">
+    <BaseSheet :open="showTaskSelection" label="关联任务" @close="showTaskSelection = false">
       <ul class="divide-y divide-calm-200">
         <li v-for="task in store.activeDontWantTasks" :key="task.id">
           <button

@@ -80,7 +80,7 @@
     </WaveHero>
 
     <BaseSheet
-      v-if="cancelSheetOpen"
+      :open="cancelSheetOpen"
       label="取消打卡"
       title="取消今天的打卡？"
       @close="cancelSheetOpen = false"

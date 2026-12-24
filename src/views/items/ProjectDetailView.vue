@@ -162,7 +162,7 @@
       </div>
 
       <BaseSheet
-        v-if="endSheetOpen"
+        :open="endSheetOpen"
         label="结束项目"
         :title="`结束「${project.title}」`"
         @close="closeEndSheet"
@@ -224,7 +224,7 @@
         </div>
       </BaseSheet>
 
-      <FollowUpModal v-if="followUpProjectId" :project-id="followUpProjectId" />
+      <FollowUpModal :project-id="followUpProjectId ?? ''" />
     </template>
   </div>
 </template>

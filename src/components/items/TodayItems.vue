@@ -12,7 +12,7 @@
 
     <ScheduleGroups :groups="groups" :now="now" @follow-up="askingProjectId = $event" />
 
-    <FollowUpModal v-if="followUpProjectId" :project-id="followUpProjectId" />
+    <FollowUpModal :project-id="followUpProjectId ?? ''" />
   </section>
 </template>
 

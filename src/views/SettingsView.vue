@@ -117,7 +117,7 @@
       </button>
     </div>
 
-    <BaseSheet v-if="showConfirmClear" label="清除所有数据？" @close="showConfirmClear = false">
+    <BaseSheet :open="showConfirmClear" label="清除所有数据？" @close="showConfirmClear = false">
       <p class="text-[16px] leading-relaxed text-calm-600">
         会清空云端的任务、冲动记录、打卡记录，以及全部事项和项目，无法恢复。
       </p>
@@ -133,9 +133,9 @@
     </BaseSheet>
 
     <BaseSheet
-      v-if="showTaskDeleteConfirmModal"
+      :open="showTaskDeleteConfirmModal"
       label="删除任务"
-      :title="`删除「${taskToDelete?.name}」？`"
+      :title="`删除「${lastTaskToDeleteName}」？`"
       @close="cancelTaskDelete"
     >
       <p class="text-[16px] leading-relaxed text-calm-600">会一并删除关联的冲动与打卡记录。</p>
@@ -155,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import { useItemStore } from '@/stores/useItemStore'
@@ -278,6 +278,15 @@ const confirmTaskDelete = async () => {
     deletingTask.value = false
   }
 }
+
+const lastTaskToDeleteName = ref('')
+watch(
+  taskToDelete,
+  (task) => {
+    if (task) lastTaskToDeleteName.value = task.name
+  },
+  { immediate: true }
+)
 
 const cancelTaskDelete = () => {
   showTaskDeleteConfirmModal.value = false

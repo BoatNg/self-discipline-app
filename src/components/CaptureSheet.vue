@@ -1,5 +1,5 @@
 <template>
-  <BaseSheet v-if="open" label="快速捕捉" title="记一条" @close="close">
+  <BaseSheet :open="open" label="快速捕捉" title="记一条" @close="close">
     <form @submit.prevent="submit">
       <label for="capture-input" class="sr-only">要记下的事</label>
       <input

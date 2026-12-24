@@ -89,7 +89,6 @@ describe('时间选择器只在面板打开时锁滚动', () => {
 
     await wrapper!.find('#picker').trigger('click')
     expect(document.body.style.position).toBe('fixed')
-
     ;(panel().querySelector('[aria-label="关闭"]') as HTMLElement).click()
     await nextTick()
     expect(document.body.style.position).toBe('')
@@ -202,6 +201,65 @@ describe('下滑关闭面板', () => {
     titleEl.dispatchEvent(touch('touchmove', 560))
     titleEl.dispatchEvent(touch('touchend', 560))
     await nextTick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+})
+
+describe('弹框进场 / 退场过渡', () => {
+  const realTransition = { global: { stubs: { transition: false } } }
+
+  it('BaseSheet 关闭时先播放退场动画再移除 DOM，背景滚动立即解锁', async () => {
+    wrapper = mount(BaseSheet, {
+      props: { label: '过渡面板', open: true },
+      attachTo: document.body,
+      ...realTransition
+    })
+    await nextTick()
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+    expect(document.body.style.position).toBe('fixed')
+
+    await wrapper.setProps({ open: false })
+    // 退场期间 DOM 还在，并带上离场过渡类；背景滚动已立即解锁
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+    expect(document.body.querySelector('.sheet-leave-active')).toBeTruthy()
+    expect(document.body.style.position).toBe('')
+
+    await new Promise((resolve) => setTimeout(resolve, 260))
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('BaseSheet 退场途中重新打开：不会残留或随后被误删', async () => {
+    wrapper = mount(BaseSheet, {
+      props: { label: '过渡面板', open: true },
+      attachTo: document.body,
+      ...realTransition
+    })
+    await wrapper.setProps({ open: false })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    await wrapper.setProps({ open: true })
+    await new Promise((resolve) => setTimeout(resolve, 260))
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+    expect(document.body.style.position).toBe('fixed')
+  })
+
+  it('DateTimePicker 点取消后有过渡退场再消失', async () => {
+    wrapper = mount(DateTimePicker, {
+      props: { id: 'picker-transition', modelValue: Date.now() },
+      attachTo: document.body,
+      ...realTransition
+    })
+    await wrapper.find('#picker-transition').trigger('click')
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+
+    const cancelBtn = [
+      ...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+    ].find((b) => b.textContent?.trim() === '取消')
+    expect(cancelBtn).toBeTruthy()
+    cancelBtn!.click()
+    await nextTick()
+    expect(document.body.querySelector('.sheet-leave-active')).toBeTruthy()
+
+    await new Promise((resolve) => setTimeout(resolve, 260))
     expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 })

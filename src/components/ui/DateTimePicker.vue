@@ -29,191 +29,195 @@
     </button>
 
     <Teleport to="body">
-      <div
-        v-if="open"
-        class="fixed inset-0 z-[60] flex items-end justify-center bg-calm-900/50"
-        @click.self="closePanel"
-      >
-        <section
-          ref="panelRef"
-          :style="sheetStyle"
-          @touchstart.passive="onTouchStart"
-          @touchmove="onTouchMove"
-          @touchend="onTouchEnd"
-          @touchcancel="onTouchEnd"
-          role="dialog"
-          aria-modal="true"
-          aria-label="选择日期时间"
-          :data-year="viewYear"
-          :data-month="viewMonth + 1"
-          class="dtp-sheet max-h-[92vh] w-full touch-pan-y max-w-2xl overflow-y-auto rounded-t-2xl bg-white px-5 pt-3"
-        >
-          <SheetGrabber />
-
-          <div class="flex items-center justify-between gap-3">
-            <p class="truncate text-[20px] font-semibold tabular-nums text-calm-900">
-              {{ formatMoment(draft) }}
-            </p>
-            <button
-              type="button"
-              aria-label="关闭"
-              class="-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
-              @click="closePanel"
+      <Transition name="sheet" :duration="transitionDuration">
+        <div v-if="open" class="sheet-root fixed inset-0 z-[60]">
+          <div class="sheet-mask fixed inset-0 bg-calm-900/50" aria-hidden="true"></div>
+          <div
+            class="fixed inset-x-0 bottom-0 top-[var(--vv-top,0px)] flex h-[var(--vv-height,100dvh)] items-end justify-center"
+            @click.self="open && closePanel()"
+          >
+            <section
+              ref="panelRef"
+              :style="sheetStyle"
+              @touchstart.passive="onTouchStart"
+              @touchmove="onTouchMove"
+              @touchend="onTouchEnd"
+              @touchcancel="onTouchEnd"
+              role="dialog"
+              aria-modal="true"
+              aria-label="选择日期时间"
+              :data-year="viewYear"
+              :data-month="viewMonth + 1"
+              class="dtp-sheet sheet-motion-panel max-h-[92vh] w-full touch-pan-y max-w-2xl overflow-y-auto rounded-t-2xl bg-white px-5 pt-3"
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                aria-hidden="true"
-              >
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
+              <SheetGrabber />
 
-          <!-- 快捷日期 -->
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button
-              v-for="preset in presets"
-              :key="preset.label"
-              type="button"
-              class="min-h-[40px] rounded-full px-4 text-[14px] font-medium transition-colors duration-200"
-              :class="chipClass(preset.ts)"
-              @click="pickDay(preset.ts)"
-            >
-              {{ preset.label }}
-            </button>
-          </div>
-
-          <!-- 月历 -->
-          <div class="mt-4">
-            <div class="flex items-center justify-between px-1">
-              <button
-                type="button"
-                aria-label="上个月"
-                class="flex h-11 w-11 items-center justify-center rounded-full text-calm-600 active:bg-calm-100"
-                @click="shiftMonth(-1)"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
+              <div class="flex items-center justify-between gap-3">
+                <p class="truncate text-[20px] font-semibold tabular-nums text-calm-900">
+                  {{ formatMoment(draft) }}
+                </p>
+                <button
+                  type="button"
+                  aria-label="关闭"
+                  class="-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
+                  @click="closePanel"
                 >
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-              </button>
-              <p class="text-[16px] font-semibold text-calm-900">
-                {{ viewYear }}年 {{ viewMonth + 1 }}月
-              </p>
-              <button
-                type="button"
-                aria-label="下个月"
-                class="flex h-11 w-11 items-center justify-center rounded-full text-calm-600 active:bg-calm-100"
-                @click="shiftMonth(1)"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
+                  <svg
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- 快捷日期 -->
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button
+                  v-for="preset in presets"
+                  :key="preset.label"
+                  type="button"
+                  class="min-h-[40px] rounded-full px-4 text-[14px] font-medium transition-colors duration-200"
+                  :class="chipClass(preset.ts)"
+                  @click="pickDay(preset.ts)"
                 >
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
-            </div>
+                  {{ preset.label }}
+                </button>
+              </div>
 
-            <div class="mt-2 grid grid-cols-7 gap-y-1 text-center">
-              <span
-                v-for="weekday in weekdays"
-                :key="weekday"
-                class="py-1 text-[12px] text-calm-500"
-              >
-                {{ weekday }}
-              </span>
-              <button
-                v-for="cell in calendarCells"
-                :key="cell.dateKey"
-                type="button"
-                :data-date="cell.dateKey"
-                :aria-label="`选择 ${cell.dateKey}`"
-                :aria-pressed="isSelectedDay(cell.dateKey)"
-                class="mx-auto flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-medium tabular-nums transition-colors duration-150"
-                :class="dayClass(cell)"
-                @click="pickDay(cell.ts)"
-              >
-                {{ cell.day }}
-              </button>
-            </div>
-          </div>
+              <!-- 月历 -->
+              <div class="mt-4">
+                <div class="flex items-center justify-between px-1">
+                  <button
+                    type="button"
+                    aria-label="上个月"
+                    class="flex h-11 w-11 items-center justify-center rounded-full text-calm-600 active:bg-calm-100"
+                    @click="shiftMonth(-1)"
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <p class="text-[16px] font-semibold text-calm-900">
+                    {{ viewYear }}年 {{ viewMonth + 1 }}月
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="下个月"
+                    class="flex h-11 w-11 items-center justify-center rounded-full text-calm-600 active:bg-calm-100"
+                    @click="shiftMonth(1)"
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                </div>
 
-          <!-- 时间：中间高亮的一行就是选中的时刻 -->
-          <div v-if="!dateOnly" class="mt-4">
-            <div class="relative flex items-center">
-              <div
-                class="pointer-events-none absolute inset-x-0 top-1/2 h-11 -translate-y-1/2 rounded-xl bg-primary-50"
-                aria-hidden="true"
-              ></div>
-              <WheelColumn
-                id="dtp-hour"
-                label="小时"
-                :model-value="draftHour"
-                :options="hours"
-                @update:model-value="setTime($event, draftMinute)"
-              />
-              <span class="relative text-[22px] font-semibold text-calm-900" aria-hidden="true">
-                :
-              </span>
-              <WheelColumn
-                id="dtp-minute"
-                label="分钟"
-                :model-value="draftMinute"
-                :options="minuteOptions"
-                @update:model-value="setTime(draftHour, $event)"
-              />
-            </div>
-            <div class="mt-2 grid grid-cols-5 gap-1.5">
-              <button
-                v-for="hour in quickHours"
-                :key="hour"
-                type="button"
-                class="min-h-[40px] rounded-full text-[14px] tabular-nums transition-colors duration-200"
-                :class="
-                  draftHour === hour && draftMinute === 0
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-calm-100 text-calm-800'
-                "
-                @click="setTime(hour, 0)"
-              >
-                {{ pad(hour) }}:00
-              </button>
-            </div>
-          </div>
+                <div class="mt-2 grid grid-cols-7 gap-y-1 text-center">
+                  <span
+                    v-for="weekday in weekdays"
+                    :key="weekday"
+                    class="py-1 text-[12px] text-calm-500"
+                  >
+                    {{ weekday }}
+                  </span>
+                  <button
+                    v-for="cell in calendarCells"
+                    :key="cell.dateKey"
+                    type="button"
+                    :data-date="cell.dateKey"
+                    :aria-label="`选择 ${cell.dateKey}`"
+                    :aria-pressed="isSelectedDay(cell.dateKey)"
+                    class="mx-auto flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-medium tabular-nums transition-colors duration-150"
+                    :class="dayClass(cell)"
+                    @click="pickDay(cell.ts)"
+                  >
+                    {{ cell.day }}
+                  </button>
+                </div>
+              </div>
 
-          <div class="mt-5 flex gap-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
-            <button type="button" class="btn-secondary flex-1 text-[14px]" @click="closePanel">
-              取消
-            </button>
-            <button type="button" class="btn-primary flex-1 text-[14px]" @click="confirm">
-              确定
-            </button>
+              <!-- 时间：中间高亮的一行就是选中的时刻 -->
+              <div v-if="!dateOnly" class="mt-4">
+                <div class="relative flex items-center">
+                  <div
+                    class="pointer-events-none absolute inset-x-0 top-1/2 h-11 -translate-y-1/2 rounded-xl bg-primary-50"
+                    aria-hidden="true"
+                  ></div>
+                  <WheelColumn
+                    id="dtp-hour"
+                    label="小时"
+                    :model-value="draftHour"
+                    :options="hours"
+                    @update:model-value="setTime($event, draftMinute)"
+                  />
+                  <span class="relative text-[22px] font-semibold text-calm-900" aria-hidden="true">
+                    :
+                  </span>
+                  <WheelColumn
+                    id="dtp-minute"
+                    label="分钟"
+                    :model-value="draftMinute"
+                    :options="minuteOptions"
+                    @update:model-value="setTime(draftHour, $event)"
+                  />
+                </div>
+                <div class="mt-2 grid grid-cols-5 gap-1.5">
+                  <button
+                    v-for="hour in quickHours"
+                    :key="hour"
+                    type="button"
+                    class="min-h-[40px] rounded-full text-[14px] tabular-nums transition-colors duration-200"
+                    :class="
+                      draftHour === hour && draftMinute === 0
+                        ? 'bg-primary-600 text-white'
+                        : 'bg-calm-100 text-calm-800'
+                    "
+                    @click="setTime(hour, 0)"
+                  >
+                    {{ pad(hour) }}:00
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-5 flex gap-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+20px)]">
+                <button type="button" class="btn-secondary flex-1 text-[14px]" @click="closePanel">
+                  取消
+                </button>
+                <button type="button" class="btn-primary flex-1 text-[14px]" @click="confirm">
+                  确定
+                </button>
+              </div>
+            </section>
           </div>
-        </section>
-      </div>
+        </div>
+      </Transition>
     </Teleport>
   </div>
 </template>
@@ -222,7 +226,7 @@
 import { computed, onUnmounted, ref } from 'vue'
 import SheetGrabber from '@/components/ui/SheetGrabber.vue'
 import WheelColumn from '@/components/ui/WheelColumn.vue'
-import { useBottomSheet } from '@/composables/useBottomSheet'
+import { getSheetTransitionDuration, useBottomSheet } from '@/composables/useBottomSheet'
 import {
   addDays,
   dateKeyOf,
@@ -263,6 +267,7 @@ const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBotto
   closePanel,
   open
 )
+const transitionDuration = getSheetTransitionDuration()
 const draft = ref(props.modelValue)
 const viewYear = ref(new Date(props.modelValue).getFullYear())
 const viewMonth = ref(new Date(props.modelValue).getMonth())
@@ -411,26 +416,3 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onKeydown)
 })
 </script>
-
-<style scoped>
-.dtp-sheet {
-  animation: dtp-sheet-in 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-@keyframes dtp-sheet-in {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dtp-sheet {
-    animation: none;
-  }
-}
-</style>

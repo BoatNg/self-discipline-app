@@ -23,12 +23,8 @@
       <p v-else class="py-3 text-[16px] text-calm-500">没有安排</p>
     </section>
 
-    <ItemEditSheet v-if="editingItemId" :item-id="editingItemId" @close="editingItemId = null" />
-    <RescheduleModal
-      v-if="reschedulingItemId"
-      :item-id="reschedulingItemId"
-      @close="reschedulingItemId = null"
-    />
+    <ItemEditSheet :item-id="editingItemId ?? ''" @close="editingItemId = null" />
+    <RescheduleModal :item-id="reschedulingItemId ?? ''" @close="reschedulingItemId = null" />
   </div>
 </template>
 

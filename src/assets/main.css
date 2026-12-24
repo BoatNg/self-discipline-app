@@ -520,3 +520,37 @@
     font-size: 16px !important;
   }
 }
+
+/* 底部面板与遮罩的进场 / 退场过渡（BaseSheet 与 DateTimePicker 共用，与 getSheetTransitionDuration 对齐） */
+.sheet-enter-active .sheet-mask,
+.sheet-leave-active .sheet-mask {
+  transition: opacity 0.2s ease;
+}
+.sheet-enter-active .sheet-mask {
+  transition-duration: 0.24s;
+}
+.sheet-enter-from .sheet-mask,
+.sheet-leave-to .sheet-mask {
+  opacity: 0;
+}
+
+.sheet-enter-active .sheet-motion-panel {
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease-out;
+}
+.sheet-leave-active .sheet-motion-panel {
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 1, 1),
+    opacity 0.16s ease-in;
+}
+.sheet-enter-from .sheet-motion-panel,
+.sheet-leave-to .sheet-motion-panel {
+  transform: translateY(48px);
+  opacity: 0;
+}
+
+/* 退场过程中面板内部不可再点击，避免关闭途中误触按钮 */
+.sheet-leave-active .sheet-motion-panel {
+  pointer-events: none;
+}

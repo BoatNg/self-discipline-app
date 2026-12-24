@@ -29,7 +29,7 @@
     <SomedayBoard v-else />
 
     <!-- 项目当前 #next 完成后的追问（不可关闭） -->
-    <FollowUpModal v-if="followUpProjectId" :project-id="followUpProjectId" />
+    <FollowUpModal :project-id="followUpProjectId ?? ''" />
   </div>
 </template>
 

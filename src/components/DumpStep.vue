@@ -36,7 +36,7 @@
       {{ submitting ? '保存中...' : '完成' }}
     </button>
 
-    <BaseSheet v-if="showPicker" label="选择描述" @close="showPicker = false">
+    <BaseSheet :open="showPicker" label="选择描述" @close="showPicker = false">
       <div class="flex flex-wrap gap-2">
         <button
           v-for="option in store.dumpOptions"

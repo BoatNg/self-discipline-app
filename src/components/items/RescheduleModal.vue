@@ -1,6 +1,6 @@
 <template>
-  <BaseSheet v-if="item" label="改跟进时间" @close="close">
-    <p class="mb-3 text-[16px] text-calm-600">{{ item.content }}</p>
+  <BaseSheet :open="!!item" label="改跟进时间" @close="close">
+    <p class="mb-3 text-[16px] text-calm-600">{{ lastContent }}</p>
     <DateTimePicker id="reschedule-time" v-model="value" aria-label="跟进时间" :disabled="saving" />
     <p v-if="error" class="mt-2 text-[14px] text-clay-600" role="alert">{{ error }}</p>
     <button
@@ -27,6 +27,14 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 
 const store = useItemStore()
 const item = computed(() => store.getItem(props.itemId))
+const lastContent = ref('')
+watch(
+  item,
+  (current) => {
+    if (current) lastContent.value = current.content
+  },
+  { immediate: true }
+)
 const value = ref(defaultScheduleTimestamp())
 const saving = ref(false)
 const error = ref('')

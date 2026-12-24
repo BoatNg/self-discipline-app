@@ -1,72 +1,87 @@
 <template>
   <Teleport to="body">
-    <div class="sheet-mask"></div>
-    <!-- 只占键盘上方的可见区域，面板不会被输入法挡住 -->
-    <div class="sheet-area" @click.self="closable && $emit('close')">
-      <section
-        ref="panelRef"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="label"
-        class="sheet-panel"
-        :style="sheetStyle"
-        @touchstart.passive="onTouchStart"
-        @touchmove="onTouchMove"
-        @touchend="onTouchEnd"
-        @touchcancel="onTouchEnd"
-      >
-        <SheetGrabber v-if="closable" />
-        <div v-if="title || closable" class="mb-4 flex items-start justify-between gap-3">
-          <h2 class="min-w-0 break-words pt-2 text-[20px] font-semibold leading-snug text-calm-900">
-            {{ title ?? label }}
-          </h2>
-          <button
-            v-if="closable"
-            type="button"
-            aria-label="关闭"
-            class="-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
-            @click="$emit('close')"
+    <Transition name="sheet" :duration="transitionDuration">
+      <div v-if="open" class="sheet-root">
+        <div class="sheet-mask"></div>
+        <!-- 只占键盘上方的可见区域，面板不会被输入法挡住 -->
+        <div class="sheet-area" @click.self="closable && $emit('close')">
+          <section
+            ref="panelRef"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="label"
+            class="sheet-panel sheet-motion-panel"
+            :style="sheetStyle"
+            @touchstart.passive="onTouchStart"
+            @touchmove="onTouchMove"
+            @touchend="onTouchEnd"
+            @touchcancel="onTouchEnd"
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
+            <SheetGrabber v-if="closable" />
+            <div v-if="title || closable" class="mb-4 flex items-start justify-between gap-3">
+              <h2
+                class="min-w-0 break-words pt-2 text-[20px] font-semibold leading-snug text-calm-900"
+              >
+                {{ title ?? label }}
+              </h2>
+              <button
+                v-if="closable"
+                type="button"
+                aria-label="关闭"
+                class="-mr-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
+                @click="$emit('close')"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+            <slot />
+          </section>
         </div>
-        <slot />
-      </section>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
 <script setup lang="ts">
+import { toRef } from 'vue'
 import SheetGrabber from '@/components/ui/SheetGrabber.vue'
-import { useBottomSheet } from '@/composables/useBottomSheet'
+import { getSheetTransitionDuration, useBottomSheet } from '@/composables/useBottomSheet'
 
-const props = withDefaults(defineProps<{ label: string; title?: string; closable?: boolean }>(), {
-  title: undefined,
-  closable: true
-})
+const props = withDefaults(
+  defineProps<{ label: string; title?: string; closable?: boolean; open?: boolean }>(),
+  {
+    title: undefined,
+    closable: true,
+    open: true
+  }
+)
 
 const emit = defineEmits<{ close: [] }>()
 
-const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheet(() => {
-  if (props.closable) emit('close')
-})
+const transitionDuration = getSheetTransitionDuration()
+
+const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheet(
+  () => {
+    if (props.closable) emit('close')
+  },
+  toRef(props, 'open')
+)
 </script>
 
 <style scoped>
 .sheet-mask {
   @apply fixed inset-0 z-50 bg-calm-900/50;
-  animation: mask-in 0.18s ease both;
 }
 
 .sheet-area {
@@ -79,19 +94,5 @@ const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBotto
   @apply w-full max-w-2xl touch-pan-y overflow-y-auto overscroll-contain rounded-t-2xl bg-white px-5 pt-3 text-calm-900;
   max-height: 92%;
   padding-bottom: var(--sheet-padding, calc(env(safe-area-inset-bottom, 0px) + 20px));
-  animation: sheet-up 0.24s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-@keyframes mask-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes sheet-up {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
 }
 </style>

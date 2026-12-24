@@ -1,8 +1,8 @@
 <template>
   <BaseSheet
-    v-if="project"
+    :open="!!project"
     label="项目下一个动作"
-    :title="`「${project.title}」的下一个动作是什么？`"
+    :title="`「${lastTitle}」的下一个动作是什么？`"
     :closable="false"
   >
     <form class="space-y-3" @submit.prevent="saveNext">
@@ -75,10 +75,19 @@ const savingAction = ref<'next' | 'finish' | 'stall' | null>(null)
 const error = ref('')
 
 const project = computed(() => store.getProject(props.projectId))
+const lastTitle = ref('')
+watch(
+  project,
+  (current) => {
+    if (current) lastTitle.value = current.title
+  },
+  { immediate: true }
+)
 
 watch(
   () => props.projectId,
-  () => {
+  (id) => {
+    if (!id) return
     content.value = ''
     scheduleValue.value = defaultScheduleTimestamp()
     error.value = ''

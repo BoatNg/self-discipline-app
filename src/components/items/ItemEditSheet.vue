@@ -1,5 +1,5 @@
 <template>
-  <BaseSheet v-if="item" label="编辑事项" @close="close">
+  <BaseSheet :open="!!item" label="编辑事项" @close="close">
     <form class="space-y-3" @submit.prevent="save">
       <input
         id="edit-content"
@@ -12,7 +12,7 @@
       />
 
       <input
-        v-if="item.status === 'waiting'"
+        v-if="item?.status === 'waiting'"
         id="edit-waiting-for"
         v-model="form.waitingFor"
         type="text"
@@ -26,7 +26,7 @@
       <DateTimePicker
         id="edit-time"
         v-model="form.timeValue"
-        :aria-label="item.status === 'waiting' ? '跟进时间' : '计划时间'"
+        :aria-label="item?.status === 'waiting' ? '跟进时间' : '计划时间'"
         :disabled="saving"
       />
 
@@ -54,7 +54,7 @@
       </div>
 
       <HardTimeCheck
-        v-if="item.status === 'actionable'"
+        v-if="item?.status === 'actionable'"
         id="edit-hard-time"
         v-model="form.isHardTime"
         :disabled="saving"
