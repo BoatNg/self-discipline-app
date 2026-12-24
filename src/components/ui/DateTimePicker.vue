@@ -259,7 +259,10 @@ const quickHours = [9, 12, 14, 18, 21]
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 
 const open = ref(false)
-const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheet(closePanel)
+const { panelRef, sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheet(
+  closePanel,
+  open
+)
 const draft = ref(props.modelValue)
 const viewYear = ref(new Date(props.modelValue).getFullYear())
 const viewMonth = ref(new Date(props.modelValue).getMonth())

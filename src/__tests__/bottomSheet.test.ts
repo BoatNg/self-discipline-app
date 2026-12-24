@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import BaseSheet from '@/components/ui/BaseSheet.vue'
+import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import { lockBodyScroll, unlockBodyScroll } from '@/composables/useBottomSheet'
 
 let wrapper: VueWrapper | null = null
@@ -70,6 +71,47 @@ describe('锁背景滚动', () => {
     expect(document.body.style.position).toBe('')
     // 还原时回到原来的滚动位置
     expect(window.scrollTo).toHaveBeenCalledWith(0, 240)
+  })
+})
+
+describe('时间选择器只在面板打开时锁滚动', () => {
+  const mountPicker = () => {
+    wrapper = mount(DateTimePicker, {
+      props: { id: 'picker', modelValue: Date.now() },
+      attachTo: document.body
+    })
+    return wrapper
+  }
+
+  it('放在页面里不锁，打开面板才锁，关掉就解锁', async () => {
+    mountPicker()
+    expect(document.body.style.position).toBe('')
+
+    await wrapper!.find('#picker').trigger('click')
+    expect(document.body.style.position).toBe('fixed')
+
+    ;(panel().querySelector('[aria-label="关闭"]') as HTMLElement).click()
+    await nextTick()
+    expect(document.body.style.position).toBe('')
+  })
+
+  it('面板开着时组件被卸载，也会解锁', async () => {
+    mountPicker()
+    await wrapper!.find('#picker').trigger('click')
+    wrapper!.unmount()
+    wrapper = null
+    expect(document.body.style.position).toBe('')
+  })
+
+  it('在底部面板里开关时间选择，外层面板的锁不受影响', async () => {
+    lockBodyScroll()
+    mountPicker()
+    await wrapper!.find('#picker').trigger('click')
+    wrapper!.unmount()
+    wrapper = null
+    expect(document.body.style.position).toBe('fixed')
+    unlockBodyScroll()
+    expect(document.body.style.position).toBe('')
   })
 })
 

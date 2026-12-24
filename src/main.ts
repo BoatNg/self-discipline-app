@@ -7,6 +7,7 @@ import App from './App.vue'
 import router from './router'
 import { rememberShareCode } from './utils/shareCode'
 import { clearLegacyLocalStorage } from './utils/legacyCleanup'
+import { finishBoot } from './utils/boot'
 import { useCloudStore } from './stores/useCloudStore'
 
 const app = createApp(App)
@@ -25,3 +26,4 @@ rememberShareCode()
 void useCloudStore().init()
 
 app.mount('#app')
+void finishBoot(router)

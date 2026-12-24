@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 
 /** 下滑超过这个距离就关闭面板 */
 const DISMISS_DISTANCE = 96
@@ -37,15 +37,28 @@ export function unlockBodyScroll(): void {
 /**
  * 底部面板的移动端手势：锁背景滚动 + 向下拖拽关闭。
  * 面板内容已经往下滚过时不接管手势，免得抢走正常的滚动。
+ *
+ * 组件挂载即代表面板打开时不用传 isOpen；像 DateTimePicker 这样常驻页面、
+ * 点了才弹面板的组件必须传，否则一挂载就会把整页锁死。
  */
-export function useBottomSheet(onClose: () => void) {
+export function useBottomSheet(onClose: () => void, isOpen?: Ref<boolean>) {
   const panelRef = ref<HTMLElement | null>(null)
   const dragY = ref(0)
   let startY = 0
   let tracking = false
 
-  onMounted(lockBodyScroll)
-  onBeforeUnmount(unlockBodyScroll)
+  let locked = false
+
+  function setLocked(next: boolean) {
+    if (locked === next) return
+    locked = next
+    if (next) lockBodyScroll()
+    else unlockBodyScroll()
+  }
+
+  onMounted(() => setLocked(isOpen?.value ?? true))
+  if (isOpen) watch(isOpen, setLocked)
+  onBeforeUnmount(() => setLocked(false))
 
   function onTouchStart(event: TouchEvent) {
     if (event.touches.length !== 1) return

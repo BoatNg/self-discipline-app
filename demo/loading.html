@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>一念 加载效果</title>
+    <style>
+      body {
+        margin: 0;
+        background: #eff1f0;
+        color: #151917;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      h1 {
+        margin: 0;
+        padding: 28px 24px 20px;
+        font-size: 24px;
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 36px 28px;
+        padding: 0 24px 48px;
+      }
+      figure {
+        width: min(320px, 100%);
+        margin: 0;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 660px;
+        border: 0;
+        border-radius: 28px;
+        background: #fff;
+      }
+      h2 {
+        margin: 14px 0 2px;
+        font-size: 17px;
+      }
+      p {
+        margin: 0;
+        color: #545c57;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      button {
+        min-height: 44px;
+        margin-top: 8px;
+        padding: 0 20px;
+        border: 1px solid #cbd1cd;
+        border-radius: 999px;
+        background: #fff;
+        color: #1b5f4b;
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 仅供本地开发预览：npm run dev 后打开 /demo/loading.html。每个画面都是真实应用，不是截图 -->
+    <h1>加载效果</h1>
+    <main>
+      <figure>
+        <iframe src="/demo.html?splash=loading" title="正在打开"></iframe>
+        <figcaption>
+          <h2>正在打开</h2>
+          <p>一打开就能看到，不用等程序下载完</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?splash=slow" title="网络慢"></iframe>
+        <figcaption>
+          <h2>网络慢</h2>
+          <p>等了 5 秒，雾漫上来</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?splash=failed" title="没连上"></iframe>
+        <figcaption>
+          <h2>没连上</h2>
+          <p>等了 15 秒或加载出错，给出重试</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?route=4000" title="切换页面"></iframe>
+        <figcaption>
+          <h2>切换页面</h2>
+          <p>顶部一道水线。点底部导航可以再看</p>
+          <button type="button">重播</button>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?boot=8000" title="完整过程"></iframe>
+        <figcaption>
+          <h2>完整过程</h2>
+          <p>模拟 8 秒才连上：打开、变慢、进入首页</p>
+          <button type="button">重播</button>
+        </figcaption>
+      </figure>
+    </main>
+    <script>
+      document.querySelectorAll('button').forEach((button) => {
+        const frame = button.closest('figure').querySelector('iframe')
+        button.addEventListener('click', () => {
+          // 应用用 hash 路由，重设 src 只会改 hash，这里要整页重来
+          frame.contentWindow.location.replace(frame.getAttribute('src') + '&t=' + Date.now())
+        })
+      })
+    </script>
+  </body>
+</html>

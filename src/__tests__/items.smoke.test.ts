@@ -294,6 +294,8 @@ describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读
       .find((b) => b.text().trim() === '定时间')!
       .trigger('click')
     await waitText('什么时候做？')
+    // 行内表单不是弹层，页面必须还能滚动
+    expect(document.body.style.position).toBe('')
     const plannedAt = tomorrowAt(10, 0)
     await pickDateTime('#inbox-schedule-time', plannedAt)
     await findButton('加入日程').trigger('click')

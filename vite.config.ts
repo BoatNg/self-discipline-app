@@ -6,6 +6,8 @@ import { fileURLToPath, URL } from 'node:url'
 import { VueMcp } from 'vite-plugin-vue-mcp'
 // import vueDevTools from 'vite-plugin-vue-devtools'
 import basicSsl from '@vitejs/plugin-basic-ssl'
+// @ts-expect-error 纯 JS 构建脚本，没有类型声明
+import { splashPlugin } from './scripts/splash-plugin.mjs'
 
 /**
  * 只有发布沙箱才会注入 VITE_DEPLOY=1（见 AGENTS.md 的发布命令）。
@@ -34,8 +36,11 @@ export default defineConfig({
   plugins: [
     basicSsl(),
     vue(),
+    splashPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
+      // 默认的同步脚本会挡住页面解析，网络卡住时开屏出不来
+      injectRegister: 'script-defer',
       // 线上托管按分享码校验访问，manifest 请求默认不带 cookie 会 403
       useCredentials: true,
       includeAssets: [
