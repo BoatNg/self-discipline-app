@@ -69,6 +69,9 @@ describe('路由守卫：登录拦截', () => {
     expect(document.title).toBe('登录 - 一念')
 
     auth.session = { user: { id: 'user-1', phone: '13800138000' } }
+    await navigate('/')
+    expect(document.title).toBe('一念')
+
     await navigate('/history')
     expect(document.title).toBe('记录 - 一念')
   })

@@ -30,7 +30,7 @@ const router = createRouter({
       path: '/intervention',
       name: 'intervention',
       component: () => import('@/views/InterventionView.vue'),
-      meta: { title: '冲动干预', requiresIntervention: true }
+      meta: { title: '先停一停', requiresIntervention: true }
     },
     {
       path: '/result',
@@ -109,7 +109,8 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  document.title = to.meta.title ? `${to.meta.title} - 一念` : '一念'
+  const title = to.meta.title as string | undefined
+  document.title = title && title !== '一念' ? `${title} - 一念` : '一念'
 
   const cloudStore = useCloudStore()
   if (!cloudStore.initialized) {

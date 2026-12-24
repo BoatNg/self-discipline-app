@@ -1,5 +1,5 @@
 {
-  "name": "这一刻本身，就值得被记录",
+  "name": "一念",
   "short_name": "一念",
   "description": "不是成功才值得被记录。在「一念」，每一次停下来，都是有效的",
   "lang": "zh-CN",
@@ -66,9 +66,9 @@
 
   "shortcuts": [
     {
-      "name": "我现在有冲动",
-      "short_name": "冲动干预",
-      "description": "立即开始冲动干预流程",
+      "name": "先停一停",
+      "short_name": "停一停",
+      "description": "现在慢下来，等这一阵过去",
       "url": "/intervention",
       "icons": [
         {
@@ -81,7 +81,7 @@
     {
       "name": "查看历史记录",
       "short_name": "历史",
-      "description": "查看冲动干预历史",
+      "description": "查看每天的记录",
       "url": "/history"
     }
   ],

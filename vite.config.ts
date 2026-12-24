@@ -50,7 +50,7 @@ export default defineConfig({
         'README-icons.txt'
       ],
       manifest: {
-        name: '这一刻本身，就值得被记录',
+        name: '一念',
         short_name: '一念',
         description: '不是成功才值得被记录。在「一念」，每一次停下来，都是有效的',
         lang: 'zh-CN',
