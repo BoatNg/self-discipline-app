@@ -1,0 +1,1 @@
+import{Q as o,l as s,A as a}from"./index-Lz1axRtT.js";function i(t,n){o(t,{tone:"success",actionLabel:"撤销",duration:6e3,onAction:()=>{s().undoItemChange(n).then(()=>o("已撤销，事项回到原处",{tone:"success"})).catch(e=>a(e,"撤销失败，请稍后重试"))}})}export{i as n};

@@ -1,1 +1,0 @@
-import{P as s,c as a}from"./index-D7ZLomla.js";function d(){const n=s(new Map);function i(t,e){const r=n.get(t);return e===void 0?r!==void 0:r===e}const u=a(()=>n.size>0);async function o(t,e,r="default"){if(!n.has(t)){n.set(t,r);try{return await e()}finally{n.delete(t)}}}return{isPending:i,anyPending:u,run:o}}export{d as u};
