@@ -85,12 +85,19 @@
       <ul v-if="archivedOpen" class="divide-y divide-calm-200 border-t border-calm-200">
         <li v-for="project in index.archived" :key="project.id">
           <button type="button" class="row-link" @click="openProject(project.id)">
-            <span class="min-w-0 truncate text-calm-600">{{ project.title }}</span>
+            <span
+              class="min-w-0 truncate"
+              :class="project.endedReason === 'dropped' ? 'text-calm-400' : 'text-calm-600'"
+            >
+              {{ project.title }}
+            </span>
             <span
               v-if="project.completedAt"
-              class="shrink-0 text-[14px] tabular-nums text-calm-500"
+              class="shrink-0 text-[14px] tabular-nums"
+              :class="project.endedReason === 'dropped' ? 'text-calm-400' : 'text-calm-500'"
             >
               {{ formatMonthDay(project.completedAt) }}
+              {{ project.endedReason === 'dropped' ? '放弃' : '完成' }}
             </span>
           </button>
         </li>

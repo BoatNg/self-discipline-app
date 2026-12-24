@@ -82,6 +82,7 @@ import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'
 import { usePending } from '@/composables/usePending'
+import { notifyUndoable } from '@/utils/undoToast'
 
 const router = useRouter()
 const store = useItemStore()
@@ -135,6 +136,9 @@ function becomeProject(id: string) {
 }
 
 async function removeItem(id: string) {
-  await withPending(id, 'drop', () => store.dropItem(id))
+  const content = store.getItem(id)?.content ?? ''
+  await withPending(id, 'drop', async () => {
+    notifyUndoable(`已删除「${content}」`, await store.dropItem(id))
+  })
 }
 </script>

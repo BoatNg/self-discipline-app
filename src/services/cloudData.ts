@@ -338,7 +338,8 @@ function toProject(row: ProjectRow): Project {
     stalledSince: row.stalled_since ?? null,
     createdAt: row.created_at,
     completedAt: row.completed_at ?? null,
-    archived: row.archived
+    archived: row.archived,
+    endedReason: row.ended_reason === 'dropped' ? 'dropped' : null
   }
 }
 
@@ -398,7 +399,11 @@ export interface ProjectPatch {
   stalledSince?: number | null
   completedAt?: number | null
   archived?: boolean
+  endedReason?: 'dropped' | null
 }
+
+/** 云端 projects 表还没加 ended_reason 列时的提示（只有「不做了」会用到这一列） */
+export const ENDED_REASON_MISSING = '云端项目表还没加 ended_reason 字段，暂时不能标记「不做了」'
 
 export async function updateProjectRow(id: string, patch: ProjectPatch): Promise<void> {
   const row: Record<string, unknown> = {}
@@ -407,12 +412,18 @@ export async function updateProjectRow(id: string, patch: ProjectPatch): Promise
   if (patch.stalledSince !== undefined) row.stalled_since = patch.stalledSince
   if (patch.completedAt !== undefined) row.completed_at = patch.completedAt
   if (patch.archived !== undefined) row.archived = patch.archived
+  if (patch.endedReason !== undefined) row.ended_reason = patch.endedReason
   if (Object.keys(row).length === 0) return
 
   const { data, error } = await trackWrite(
     cloud.database.from('projects').update(row).eq('id', id).select('id')
   )
-  if (error) fail(error as ErrorLike, '更新项目失败，请稍后重试')
+  if (error) {
+    if (String((error as ErrorLike).message ?? '').includes('ended_reason')) {
+      throw new Error(ENDED_REASON_MISSING)
+    }
+    fail(error as ErrorLike, '更新项目失败，请稍后重试')
+  }
   if (!Array.isArray(data) || data.length === 0) {
     throw new Error('项目不存在或无权修改，请刷新后重试')
   }

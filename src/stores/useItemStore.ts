@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { Item, Project } from '@/types'
+import type { Item, Project, ProjectEnding } from '@/types'
 import {
   deleteItemRow,
   deleteProjectRow,
@@ -36,7 +36,8 @@ function isOpenItem(item: Item): boolean {
 
 /** 排序用到期时间：委派看跟进时间，普通看计划时间 */
 function dueTimeOf(item: Item): number {
-  if (item.status === 'waiting') return item.followUpAt ?? item.scheduledAt ?? Number.MAX_SAFE_INTEGER
+  if (item.status === 'waiting')
+    return item.followUpAt ?? item.scheduledAt ?? Number.MAX_SAFE_INTEGER
   return item.scheduledAt ?? Number.MAX_SAFE_INTEGER
 }
 
@@ -59,6 +60,42 @@ export interface ItemEditPatch {
   projectId?: string | null
   waitingFor?: string | null
   followUpAt?: number | null
+}
+
+/** 结束项目时，还没做的下一步去哪：一并删掉，或移到以后再说 */
+export type LeftoverPlan = 'drop' | 'someday'
+
+/** 移到以后再说：脱离项目、清掉时间与委派 */
+function somedayPatch(): ItemPatch {
+  return {
+    status: 'someday',
+    projectId: null,
+    scheduledAt: null,
+    isHardTime: false,
+    waitingFor: null,
+    followUpAt: null,
+    completedAt: null
+  }
+}
+
+/** 回滚用：把事项在云端恢复成内存里的样子 */
+function itemSnapshot(item: Item): ItemPatch {
+  return {
+    status: item.status,
+    projectId: item.projectId,
+    scheduledAt: item.scheduledAt,
+    isHardTime: item.isHardTime,
+    waitingFor: item.waitingFor,
+    followUpAt: item.followUpAt,
+    completedAt: item.completedAt
+  }
+}
+
+/** 撤销「不做了 / 以后再说」用：事项原来的样子，以及这次顺带让哪个项目停滞了 */
+export interface ItemUndo {
+  itemId: string
+  snapshot: ItemPatch
+  stalledProject: { projectId: string; prev: number | null } | null
 }
 
 export interface CompleteResult {
@@ -90,7 +127,9 @@ export const useItemStore = defineStore('items', () => {
   const inboxCount = computed(() => inboxItems.value.length)
 
   const somedayItems = computed(() =>
-    items.value.filter((item) => item.status === 'someday').sort((a, b) => b.createdAt - a.createdAt)
+    items.value
+      .filter((item) => item.status === 'someday')
+      .sort((a, b) => b.createdAt - a.createdAt)
   )
 
   const somedayCount = computed(() => somedayItems.value.length)
@@ -174,7 +213,9 @@ export const useItemStore = defineStore('items', () => {
    * 条目离开项目前：如果它是项目最后一条未完成事项，项目立即进入停滞。
    * 返回需要同步写库的停滞变更；失败时由调用方回滚。
    */
-  function pendingProjectStallAfterRemoval(item: Item): { project: Project; prev: number | null } | null {
+  function pendingProjectStallAfterRemoval(
+    item: Item
+  ): { project: Project; prev: number | null } | null {
     if (!item.projectId || !isOpenItem(item)) return null
     const project = getProject(item.projectId)
     if (!project || project.archived) return null
@@ -185,9 +226,10 @@ export const useItemStore = defineStore('items', () => {
     return { project, prev: project.stalledSince }
   }
 
-  async function dropItem(id: string): Promise<void> {
+  async function dropItem(id: string): Promise<ItemUndo> {
     const item = getItem(id)
     if (!item) throw new Error('事项不存在')
+    const snapshot = itemSnapshot(item)
     const stallChange = pendingProjectStallAfterRemoval(item)
     const stalledSince = Date.now()
     if (stallChange) {
@@ -205,28 +247,22 @@ export const useItemStore = defineStore('items', () => {
     }
     if (stallChange) stallChange.project.stalledSince = stalledSince
     item.status = 'dropped'
+    return undoOf(id, snapshot, stallChange)
   }
 
-  async function moveToSomeday(id: string): Promise<void> {
+  async function moveToSomeday(id: string): Promise<ItemUndo> {
     const item = getItem(id)
     if (!item) throw new Error('事项不存在')
     if (item.status === 'done' || item.status === 'dropped') {
       throw new Error('这条已经不在待处理列表里了')
     }
+    const snapshot = itemSnapshot(item)
     const stallChange = pendingProjectStallAfterRemoval(item)
     const stalledSince = Date.now()
     if (stallChange) {
       await updateProjectRow(stallChange.project.id, { stalledSince })
     }
-    const patch: ItemPatch = {
-      status: 'someday',
-      projectId: null,
-      scheduledAt: null,
-      isHardTime: false,
-      waitingFor: null,
-      followUpAt: null,
-      completedAt: null
-    }
+    const patch = somedayPatch()
     try {
       await updateItemRow(id, patch)
     } catch (err) {
@@ -245,6 +281,48 @@ export const useItemStore = defineStore('items', () => {
     item.waitingFor = null
     item.followUpAt = null
     item.completedAt = null
+    return undoOf(id, snapshot, stallChange)
+  }
+
+  function undoOf(
+    itemId: string,
+    snapshot: ItemPatch,
+    stallChange: { project: Project; prev: number | null } | null
+  ): ItemUndo {
+    return {
+      itemId,
+      snapshot,
+      stalledProject: stallChange
+        ? { projectId: stallChange.project.id, prev: stallChange.prev }
+        : null
+    }
+  }
+
+  /**
+   * 撤销「不做了 / 以后再说」：事项回到原来的位置；
+   * 如果那次操作让项目停滞了，停滞也一并撤掉。所属项目已经结束时不再放回去。
+   */
+  async function undoItemChange(undo: ItemUndo): Promise<void> {
+    const item = getItem(undo.itemId)
+    if (!item) throw new Error('事项不存在')
+    if (undo.snapshot.projectId) {
+      const owner = getProject(undo.snapshot.projectId)
+      if (!owner || owner.archived) throw new Error('所属项目已经结束，没法撤销了')
+    }
+    const project = undo.stalledProject ? getProject(undo.stalledProject.projectId) : undefined
+    const current = itemSnapshot(item)
+
+    await updateItemRow(item.id, undo.snapshot)
+    if (project && undo.stalledProject) {
+      try {
+        await updateProjectRow(project.id, { stalledSince: undo.stalledProject.prev })
+      } catch (err) {
+        await updateItemRow(item.id, current).catch(() => undefined)
+        throw err
+      }
+      project.stalledSince = undo.stalledProject.prev
+    }
+    Object.assign(item, undo.snapshot)
   }
 
   /** 定个时间 → actionable（进入日程） */
@@ -278,11 +356,7 @@ export const useItemStore = defineStore('items', () => {
   }
 
   /** 委派出去 → waiting（跟进人 + 跟进时间必填） */
-  async function delegateItem(
-    id: string,
-    waitingFor: string,
-    followUpAt: number
-  ): Promise<void> {
+  async function delegateItem(id: string, waitingFor: string, followUpAt: number): Promise<void> {
     const item = getItem(id)
     if (!item) throw new Error('事项不存在')
     if (item.status === 'done' || item.status === 'dropped') {
@@ -380,6 +454,8 @@ export const useItemStore = defineStore('items', () => {
         patch.archived = false
         patch.completedAt = null
         patch.stalledSince = null
+        // 放弃过的项目被「撤销完成」重新打开，也就不算放弃了
+        if (project.endedReason !== null) patch.endedReason = null
       } else if (project.stalledSince !== null) {
         patch.stalledSince = null
       }
@@ -390,7 +466,8 @@ export const useItemStore = defineStore('items', () => {
           rollback: {
             archived: project.archived,
             completedAt: project.completedAt,
-            stalledSince: project.stalledSince
+            stalledSince: project.stalledSince,
+            ...(patch.endedReason !== undefined ? { endedReason: project.endedReason } : {})
           }
         }
       }
@@ -427,6 +504,9 @@ export const useItemStore = defineStore('items', () => {
       if (projectChange.patch.stalledSince !== undefined) {
         projectChange.project.stalledSince = projectChange.patch.stalledSince
       }
+      if (projectChange.patch.endedReason !== undefined) {
+        projectChange.project.endedReason = projectChange.patch.endedReason
+      }
     }
   }
 
@@ -461,7 +541,8 @@ export const useItemStore = defineStore('items', () => {
       stalledSince: null,
       createdAt: now,
       completedAt: null,
-      archived: false
+      archived: false,
+      endedReason: null
     }
 
     // 先插 Item 再插 Project：任一步失败都回滚，避免留下孤立条目 / 空项目
@@ -502,7 +583,8 @@ export const useItemStore = defineStore('items', () => {
       stalledSince: null,
       createdAt: now,
       completedAt: null,
-      archived: false
+      archived: false,
+      endedReason: null
     }
     const itemPatch: ItemPatch = {
       content,
@@ -574,22 +656,76 @@ export const useItemStore = defineStore('items', () => {
   }
 
   /** 追问出口：项目已完成 → 归档，清空停滞 */
+  /** 追问里的「项目已完成」：只在最后一条下一步做完后出现，所以要求已没有未完成事项 */
   async function completeProject(projectId: string): Promise<void> {
-    const project = getProject(projectId)
-    if (!project) throw new Error('项目不存在')
-    if (project.archived) throw new Error('项目已完成归档')
     if (getProjectOpenItems(projectId).length > 0) {
       throw new Error('请先完成项目里的下一步事项')
     }
-    const completedAt = Date.now()
-    await updateProjectRow(projectId, {
-      completedAt,
-      archived: true,
-      stalledSince: null
-    })
-    project.completedAt = completedAt
+    await endProject(projectId, 'done')
+  }
+
+  /**
+   * 结束项目：完成了，或不做了。随时可以结束，包括停滞中、还有下一步没做的项目；
+   * 没做的下一步按 leftover 一并删掉或移到以后再说。
+   * 先改项目再逐条改事项，任一步失败都把已改的恢复原样。
+   */
+  async function endProject(
+    projectId: string,
+    ending: ProjectEnding,
+    leftover: LeftoverPlan = 'drop'
+  ): Promise<void> {
+    const project = getProject(projectId)
+    if (!project) throw new Error('项目不存在')
+    if (project.archived) throw new Error('项目已经结束了')
+
+    const openItems = getProjectOpenItems(projectId)
+    const endedAt = Date.now()
+    const patch: ProjectPatch = { archived: true, completedAt: endedAt, stalledSince: null }
+    // 「完成」不写 ended_reason：云端还没加这一列时也能用
+    if (ending === 'dropped') patch.endedReason = 'dropped'
+    const rollback: ProjectPatch = {
+      archived: false,
+      completedAt: project.completedAt,
+      stalledSince: project.stalledSince,
+      ...(ending === 'dropped' ? { endedReason: null } : {})
+    }
+
+    await updateProjectRow(projectId, patch)
+    const itemPatch: ItemPatch = leftover === 'someday' ? somedayPatch() : { status: 'dropped' }
+    const changed: Item[] = []
+    try {
+      for (const item of openItems) {
+        await updateItemRow(item.id, itemPatch)
+        changed.push(item)
+      }
+    } catch (err) {
+      for (const item of changed) {
+        await updateItemRow(item.id, itemSnapshot(item)).catch(() => undefined)
+      }
+      await updateProjectRow(projectId, rollback).catch(() => undefined)
+      throw err
+    }
+
+    for (const item of openItems) Object.assign(item, itemPatch)
     project.archived = true
+    project.completedAt = endedAt
     project.stalledSince = null
+    project.endedReason = ending === 'dropped' ? 'dropped' : null
+  }
+
+  /** 重新打开已结束的项目：先回到停滞，等用户添加下一步 */
+  async function reopenProject(projectId: string): Promise<void> {
+    const project = getProject(projectId)
+    if (!project) throw new Error('项目不存在')
+    if (!project.archived) throw new Error('项目还没结束')
+    const stalledSince = Date.now()
+    const patch: ProjectPatch = { archived: false, completedAt: null, stalledSince }
+    if (project.endedReason !== null) patch.endedReason = null
+    await updateProjectRow(projectId, patch)
+    project.archived = false
+    project.completedAt = null
+    project.stalledSince = stalledSince
+    project.endedReason = null
   }
 
   /** 追问出口：暂时想不出 / 在等别人 → 标记停滞，置顶等待回顾 */
@@ -742,6 +878,7 @@ export const useItemStore = defineStore('items', () => {
     captureToInbox,
     dropItem,
     moveToSomeday,
+    undoItemChange,
     scheduleItem,
     delegateItem,
     rescheduleWaiting,
@@ -751,6 +888,8 @@ export const useItemStore = defineStore('items', () => {
     createProjectFromItem,
     addNextAction,
     completeProject,
+    endProject,
+    reopenProject,
     markProjectStalled,
     updateItem
   }

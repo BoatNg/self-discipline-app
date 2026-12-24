@@ -104,6 +104,8 @@ export interface ProjectRow {
   created_at: number
   completed_at: number | null
   archived: boolean
+  /** 'dropped' = 放弃；完成或进行中为 null。老表可能还没有这一列 */
+  ended_reason?: string | null
 }
 
 export interface ProjectInsert {

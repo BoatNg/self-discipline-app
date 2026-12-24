@@ -7,8 +7,12 @@
         {{ project.title }}
       </h2>
       <p class="mt-1.5 text-[16px] leading-relaxed text-calm-600">{{ project.outcome }}</p>
-      <p v-if="project.completedAt" class="mt-1.5 text-[14px] tabular-nums text-primary-700">
-        完成于 {{ formatFullDateTime(project.completedAt) }}
+      <p
+        v-if="project.archived && project.completedAt"
+        class="mt-1.5 text-[14px] tabular-nums"
+        :class="isDropped ? 'text-calm-500' : 'text-primary-700'"
+      >
+        {{ isDropped ? '放弃于' : '完成于' }} {{ formatFullDateTime(project.completedAt) }}
       </p>
 
       <section v-if="!project.archived" class="mt-7">
@@ -140,6 +144,86 @@
         </ul>
       </section>
 
+      <!-- 随时可以结束：完成了，或不做了；结束后可以重新打开 -->
+      <button
+        v-if="project.archived"
+        type="button"
+        class="btn-secondary mt-8 min-h-[48px] w-full"
+        :disabled="reopening"
+        :aria-busy="reopening"
+        @click="reopen"
+      >
+        重新打开
+      </button>
+      <div v-else class="mt-10 flex justify-center border-t border-calm-200 pt-2">
+        <button type="button" class="btn-text !text-calm-500" @click="openEndSheet">
+          结束项目
+        </button>
+      </div>
+
+      <BaseSheet
+        v-if="endSheetOpen"
+        label="结束项目"
+        :title="`结束「${project.title}」`"
+        @close="closeEndSheet"
+      >
+        <p class="text-[14px] leading-relaxed text-calm-500">
+          当初定的完成标准：<span class="text-calm-800">{{ project.outcome }}</span>
+        </p>
+
+        <template v-if="openItems.length > 0">
+          <p class="mt-5 text-[14px] font-medium text-calm-700">
+            还有 {{ openItems.length }} 条下一步没做
+          </p>
+          <div
+            class="mt-2 flex rounded-full bg-calm-100 p-1"
+            role="radiogroup"
+            aria-label="没做的下一步"
+          >
+            <button
+              v-for="option in LEFTOVER_OPTIONS"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="leftover === option.value"
+              class="min-h-[40px] flex-1 rounded-full text-[14px] transition-all duration-200"
+              :class="
+                leftover === option.value
+                  ? 'bg-white font-medium text-primary-800 shadow-press'
+                  : 'text-calm-600'
+              "
+              :disabled="endingWith !== null"
+              @click="leftover = option.value"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </template>
+
+        <p v-if="endError" class="mt-4 text-[14px] text-clay-600" role="alert">{{ endError }}</p>
+
+        <div class="mt-6 grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            class="btn-secondary min-h-[52px]"
+            :disabled="endingWith !== null"
+            :aria-busy="endingWith === 'dropped'"
+            @click="endWith('dropped')"
+          >
+            不做了
+          </button>
+          <button
+            type="button"
+            class="btn-primary min-h-[52px]"
+            :disabled="endingWith !== null"
+            :aria-busy="endingWith === 'done'"
+            @click="endWith('done')"
+          >
+            完成了
+          </button>
+        </div>
+      </BaseSheet>
+
       <FollowUpModal v-if="followUpProjectId" :project-id="followUpProjectId" />
     </template>
   </div>
@@ -148,7 +232,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useItemStore } from '@/stores/useItemStore'
+import { useItemStore, type LeftoverPlan } from '@/stores/useItemStore'
+import BaseSheet from '@/components/ui/BaseSheet.vue'
 import FollowUpModal from '@/components/items/FollowUpModal.vue'
 import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import { useNow } from '@/composables/useNow'
@@ -159,7 +244,7 @@ import {
   formatMonthDay
 } from '@/utils/scheduleGroups'
 import { notifyError, notifyToast } from '@/utils/notify'
-import type { Item } from '@/types'
+import type { Item, ProjectEnding } from '@/types'
 
 const route = useRoute()
 const store = useItemStore()
@@ -200,6 +285,63 @@ const followUpProjectId = computed(() => {
   const id = store.pendingFollowUpProjects.find((p) => p.id === projectId.value)?.id
   return id ?? null
 })
+
+const isDropped = computed(() => project.value?.endedReason === 'dropped')
+
+// ============ 结束项目 / 重新打开 ============
+
+const LEFTOVER_OPTIONS: { value: LeftoverPlan; label: string }[] = [
+  { value: 'drop', label: '一并删除' },
+  { value: 'someday', label: '移到以后再说' }
+]
+
+const endSheetOpen = ref(false)
+const leftover = ref<LeftoverPlan>('drop')
+const endingWith = ref<ProjectEnding | null>(null)
+const endError = ref('')
+const reopening = ref(false)
+
+function openEndSheet() {
+  leftover.value = 'drop'
+  endError.value = ''
+  endSheetOpen.value = true
+}
+
+function closeEndSheet() {
+  if (endingWith.value) return
+  endSheetOpen.value = false
+}
+
+async function endWith(ending: ProjectEnding) {
+  const current = project.value
+  if (!current || endingWith.value) return
+  endingWith.value = ending
+  endError.value = ''
+  try {
+    await store.endProject(current.id, ending, leftover.value)
+    endSheetOpen.value = false
+    notifyToast(ending === 'done' ? `「${current.title}」完成了` : `已放下「${current.title}」`, {
+      tone: 'success'
+    })
+  } catch (err) {
+    endError.value = (err as Error).message || '结束项目失败，请重试'
+  } finally {
+    endingWith.value = null
+  }
+}
+
+async function reopen() {
+  if (reopening.value) return
+  reopening.value = true
+  try {
+    await store.reopenProject(projectId.value)
+    notifyToast('项目重新打开了，先加一个下一步', { tone: 'success' })
+  } catch (err) {
+    notifyError(err, '重新打开失败，请稍后重试')
+  } finally {
+    reopening.value = false
+  }
+}
 
 const completingId = ref<string | null>(null)
 const nextFormOpen = ref(false)

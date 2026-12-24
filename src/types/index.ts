@@ -78,9 +78,17 @@ export interface Project {
   outcome: string // 完成的样子，创建时必填，不允许空
   stalledSince: number | null // 变成停滞的时间，用于排序和提醒
   createdAt: number
-  completedAt: number | null
-  archived: boolean
+  completedAt: number | null // 结束时间：完成的时间，或放弃的时间
+  archived: boolean // 已结束（完成或放弃）
+  /**
+   * 怎么结束的：目前只记「放弃」。完成的项目是 null——这样云端还没加
+   * ended_reason 字段时，「完成」照常能存
+   */
+  endedReason: 'dropped' | null
 }
+
+/** 结束项目的两种结局 */
+export type ProjectEnding = 'done' | 'dropped'
 
 export interface Item {
   id: string

@@ -421,7 +421,8 @@ describe('projects / items 数据访问（事项管理域）', () => {
         stalledSince: null,
         createdAt: 1000,
         completedAt: null,
-        archived: false
+        archived: false,
+        endedReason: null
       }
     ])
     expect(data.items[0]).toEqual({
@@ -615,5 +616,29 @@ describe('慢网与回应丢失', () => {
     db.release()
     await Promise.all([reading, writing])
     expect(pendingWrites.value).toBe(0)
+  })
+})
+
+describe('项目的结束方式（ended_reason）', () => {
+  it('只有 dropped 映射为放弃；老表没有这一列时视为没有', async () => {
+    const base = {
+      owner_id: 'user-1',
+      outcome: 'x',
+      stalled_since: null,
+      created_at: 1,
+      completed_at: 2,
+      archived: true
+    }
+    db.seed('projects', [
+      { ...base, id: 'a', title: '放弃的', ended_reason: 'dropped' },
+      { ...base, id: 'b', title: '完成的', ended_reason: null },
+      { ...base, id: 'c', title: '老数据' }
+    ])
+    const { projects } = await fetchItemCloudData()
+    expect(projects.map((p) => [p.id, p.endedReason])).toEqual([
+      ['a', 'dropped'],
+      ['b', null],
+      ['c', null]
+    ])
   })
 })

@@ -112,7 +112,12 @@ const projects: Row[] = [
   project('p2', '准备年终述职', '讲稿定稿，并完整演练过两遍', { next_action_id: 'a2' }),
   project('p3', '换工作', '拿到一份满意的新 offer', { stalled_since: at(-12) }),
   project('p4', '办护照', '拿到新护照', { stalled_since: at(-2) }),
-  project('p5', '搬家', '旧房退租、新家住进去', { archived: true, completed_at: at(-9, 18) })
+  project('p5', '搬家', '旧房退租、新家住进去', { archived: true, completed_at: at(-9, 18) }),
+  project('p6', '学日语', '不看字幕看完一集日剧', {
+    archived: true,
+    completed_at: at(-20, 21),
+    ended_reason: 'dropped'
+  })
 ]
 
 const item = (id: string, content: string, status: string, extra: Row = {}) => ({

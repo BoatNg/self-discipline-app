@@ -20,6 +20,7 @@ vi.mock('@/utils/cloud', async (importOriginal) => {
 })
 
 import { useItemStore } from '@/stores/useItemStore'
+import { ENDED_REASON_MISSING } from '@/services/cloudData'
 import type { Item, Project } from '@/types'
 
 let db: FakeDb
@@ -80,7 +81,8 @@ describe('loadFromCloud 与 reset', () => {
       stalledSince: 123,
       createdAt: T - 1000,
       completedAt: null,
-      archived: false
+      archived: false,
+      endedReason: null
     })
     expect(store.items[0]).toEqual<Item>({
       id: 'i1',
@@ -982,5 +984,207 @@ describe('取消完成（撤销事项的完成状态）', () => {
     expect(store.getProject(project.id)).toMatchObject({ archived: true })
     expect(store.getItem(nextItem.id)?.status).toBe('done')
     expect(db.rows('projects')[0].archived).toBe(true)
+  })
+})
+
+describe('结束项目（完成了 / 不做了）', () => {
+  const projectInDb = () => db.rows('projects').find((r) => r.id === 'p1')!
+  const itemInDb = (id: string) => db.rows('items').find((r) => r.id === id)!
+
+  /** 一个推进中的项目：两条没做的下一步 + 一条已完成 */
+  const loadActiveProject = async (projectOverrides: Record<string, unknown> = {}) => {
+    db.seed('projects', projectRow(projectOverrides))
+    db.seed('items', [
+      itemRow({ id: 'a', project_id: 'p1', content: '约中介' }),
+      itemRow({
+        id: 'b',
+        project_id: 'p1',
+        content: '等银行回复',
+        status: 'waiting',
+        scheduled_at: null,
+        waiting_for: '银行',
+        follow_up_at: T + 1000
+      }),
+      itemRow({ id: 'd', project_id: 'p1', status: 'done', completed_at: T - 100 })
+    ])
+    const store = useItemStore()
+    await store.loadFromCloud()
+    return store
+  }
+
+  it('完成了：还有下一步也能结束，没做的一并删除；不写 ended_reason（老表也能用）', async () => {
+    const store = await loadActiveProject()
+    await store.endProject('p1', 'done')
+
+    const project = store.getProject('p1')!
+    expect(project).toMatchObject({ archived: true, stalledSince: null, endedReason: null })
+    expect(project.completedAt).toBeTypeOf('number')
+    expect(store.getProjectOpenItems('p1')).toHaveLength(0)
+    expect(itemInDb('a').status).toBe('dropped')
+    expect(itemInDb('b').status).toBe('dropped')
+    // 已完成的历史不动
+    expect(itemInDb('d').status).toBe('done')
+    const projectWrite = db.calls.find((c) => c.table === 'projects' && c.op === 'update')
+    expect(projectWrite?.payload).not.toHaveProperty('ended_reason')
+    // 结束后不会被当成「待追问」或停滞
+    expect(store.pendingFollowUpProjects).toHaveLength(0)
+  })
+
+  it('不做了：记下放弃；没做的下一步可以移到以后再说', async () => {
+    const store = await loadActiveProject()
+    await store.endProject('p1', 'dropped', 'someday')
+
+    expect(store.getProject('p1')).toMatchObject({ archived: true, endedReason: 'dropped' })
+    expect(projectInDb()).toMatchObject({ archived: true, ended_reason: 'dropped' })
+    for (const id of ['a', 'b']) {
+      expect(itemInDb(id)).toMatchObject({
+        status: 'someday',
+        project_id: null,
+        scheduled_at: null,
+        waiting_for: null,
+        follow_up_at: null
+      })
+    }
+    expect(store.somedayItems.map((item) => item.id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('停滞中的项目可以直接结束，停滞清掉', async () => {
+    db.seed('projects', projectRow({ stalled_since: T - 5000 }))
+    const store = useItemStore()
+    await store.loadFromCloud()
+    await store.endProject('p1', 'dropped')
+    expect(projectInDb()).toMatchObject({ archived: true, stalled_since: null })
+  })
+
+  it('已经结束的项目不能再结束', async () => {
+    const store = await loadActiveProject({ archived: true, completed_at: T })
+    await expect(store.endProject('p1', 'done')).rejects.toThrow('项目已经结束了')
+  })
+
+  it('改到一半失败：项目和已改的事项都恢复原样', async () => {
+    const store = await loadActiveProject()
+    // 第二条事项写库时失败
+    const from = db.from
+    let itemUpdates = 0
+    db.from = ((table: string) => {
+      const builder = from(table)
+      if (table === 'items') {
+        const update = builder.update
+        builder.update = (patch: Record<string, unknown>) => {
+          itemUpdates += 1
+          if (itemUpdates === 2) db.nextError = { code: 'XX000', message: 'boom' }
+          return update(patch)
+        }
+      }
+      return builder
+    }) as typeof db.from
+
+    await expect(store.endProject('p1', 'dropped')).rejects.toThrow()
+    expect(projectInDb()).toMatchObject({ archived: false, ended_reason: null })
+    expect(itemInDb('a')).toMatchObject({ status: 'actionable', project_id: 'p1' })
+    expect(itemInDb('b')).toMatchObject({ status: 'waiting', waiting_for: '银行' })
+    expect(store.getProject('p1')).toMatchObject({ archived: false, endedReason: null })
+    expect(store.getProjectOpenItems('p1')).toHaveLength(2)
+  })
+
+  it('云端还没加 ended_reason 字段：「不做了」给出明确提示，什么都不改', async () => {
+    const store = await loadActiveProject()
+    db.nextError = {
+      code: 'PGRST204',
+      message: "Could not find the 'ended_reason' column of 'projects' in the schema cache"
+    }
+    await expect(store.endProject('p1', 'dropped')).rejects.toThrow(ENDED_REASON_MISSING)
+    expect(store.getProject('p1')!.archived).toBe(false)
+    expect(itemInDb('a').status).toBe('actionable')
+  })
+
+  it('重新打开：回到停滞等下一步，放弃标记清掉', async () => {
+    const store = await loadActiveProject({
+      archived: true,
+      completed_at: T,
+      ended_reason: 'dropped'
+    })
+    await store.reopenProject('p1')
+    const project = store.getProject('p1')!
+    expect(project).toMatchObject({ archived: false, completedAt: null, endedReason: null })
+    expect(project.stalledSince).toBeTypeOf('number')
+    expect(projectInDb()).toMatchObject({ archived: false, ended_reason: null })
+    await expect(store.reopenProject('p1')).rejects.toThrow('项目还没结束')
+  })
+
+  it('重新打开完成的项目不写 ended_reason（老表也能用）', async () => {
+    const store = await loadActiveProject({ archived: true, completed_at: T })
+    await store.reopenProject('p1')
+    const write = db.calls.filter((c) => c.table === 'projects' && c.op === 'update').at(-1)
+    expect(write?.payload).not.toHaveProperty('ended_reason')
+  })
+
+  it('撤销放弃项目里某条已完成的事项：项目重新打开，不再算放弃', async () => {
+    const store = await loadActiveProject({
+      archived: true,
+      completed_at: T,
+      ended_reason: 'dropped'
+    })
+    await store.uncompleteItem('d')
+    expect(store.getProject('p1')).toMatchObject({ archived: false, endedReason: null })
+    expect(projectInDb()).toMatchObject({ archived: false, ended_reason: null })
+  })
+})
+
+describe('不做了 / 以后再说 可以撤销', () => {
+  const itemInDb = (id: string) => db.rows('items').find((r) => r.id === id)!
+  const projectInDb = () => db.rows('projects').find((r) => r.id === 'p1')!
+
+  it('不做了：撤销后回到日程原来的时间', async () => {
+    db.seed('items', itemRow({ id: 'a', scheduled_at: T, is_hard_time: true }))
+    const store = useItemStore()
+    await store.loadFromCloud()
+
+    const undo = await store.dropItem('a')
+    expect(itemInDb('a').status).toBe('dropped')
+
+    await store.undoItemChange(undo)
+    expect(itemInDb('a')).toMatchObject({ status: 'actionable', scheduled_at: T, is_hard_time: true })
+    expect(store.getItem('a')).toMatchObject({ status: 'actionable', scheduledAt: T })
+  })
+
+  it('项目最后一条下一步移到以后再说会让项目停滞；撤销后回到项目、停滞也撤掉', async () => {
+    db.seed('projects', projectRow())
+    db.seed('items', itemRow({ id: 'a', project_id: 'p1' }))
+    const store = useItemStore()
+    await store.loadFromCloud()
+
+    const undo = await store.moveToSomeday('a')
+    expect(projectInDb().stalled_since).toBeTypeOf('number')
+    expect(itemInDb('a')).toMatchObject({ status: 'someday', project_id: null })
+
+    await store.undoItemChange(undo)
+    expect(itemInDb('a')).toMatchObject({ status: 'actionable', project_id: 'p1', scheduled_at: T })
+    expect(projectInDb().stalled_since).toBeNull()
+    expect(store.getProject('p1')!.stalledSince).toBeNull()
+  })
+
+  it('项目已经结束了就不再放回去', async () => {
+    db.seed('projects', projectRow())
+    db.seed('items', [itemRow({ id: 'a', project_id: 'p1' })])
+    const store = useItemStore()
+    await store.loadFromCloud()
+    const undo = await store.dropItem('a')
+    await store.endProject('p1', 'done')
+    await expect(store.undoItemChange(undo)).rejects.toThrow('所属项目已经结束')
+    expect(itemInDb('a').status).toBe('dropped')
+  })
+
+  it('撤销时恢复项目失败：事项也退回去，两边一致', async () => {
+    db.seed('projects', projectRow())
+    db.seed('items', itemRow({ id: 'a', project_id: 'p1' }))
+    const store = useItemStore()
+    await store.loadFromCloud()
+    const undo = await store.dropItem('a')
+
+    db.tableErrors.projects = { code: 'XX000', message: 'boom' }
+    await expect(store.undoItemChange(undo)).rejects.toThrow()
+    expect(itemInDb('a').status).toBe('dropped')
+    expect(store.getItem('a')!.status).toBe('dropped')
   })
 })

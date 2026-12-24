@@ -65,11 +65,33 @@
       <button
         type="submit"
         class="btn-primary min-h-[52px] w-full"
-        :disabled="saving"
+        :disabled="saving || leaving !== null"
         :aria-busy="saving"
       >
         {{ saving ? '保存中...' : '保存' }}
       </button>
+
+      <!-- 不打算按时做了：挪去以后再说，或者干脆不做；都能马上撤销 -->
+      <div class="grid grid-cols-2 gap-2 border-t border-calm-100 pt-1">
+        <button
+          type="button"
+          class="btn-text justify-center !text-calm-600"
+          :disabled="saving || leaving !== null"
+          :aria-busy="leaving === 'someday'"
+          @click="setAside('someday')"
+        >
+          以后再说
+        </button>
+        <button
+          type="button"
+          class="btn-text justify-center !text-clay-600"
+          :disabled="saving || leaving !== null"
+          :aria-busy="leaving === 'drop'"
+          @click="setAside('drop')"
+        >
+          不做了
+        </button>
+      </div>
     </form>
   </BaseSheet>
 </template>
@@ -82,6 +104,7 @@ import BaseSheet from '@/components/ui/BaseSheet.vue'
 import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'
+import { notifyUndoable } from '@/utils/undoToast'
 
 const props = defineProps<{ itemId: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -89,6 +112,7 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 const store = useItemStore()
 const item = computed(() => store.getItem(props.itemId))
 const saving = ref(false)
+const leaving = ref<'someday' | 'drop' | null>(null)
 const error = ref('')
 
 const form = reactive({
@@ -128,8 +152,28 @@ watch(
 )
 
 function close() {
-  if (saving.value) return
+  if (saving.value || leaving.value) return
   emit('close')
+}
+
+async function setAside(kind: 'someday' | 'drop') {
+  const current = item.value
+  if (!current || saving.value || leaving.value) return
+  leaving.value = kind
+  error.value = ''
+  try {
+    const undo =
+      kind === 'drop' ? await store.dropItem(current.id) : await store.moveToSomeday(current.id)
+    emit('close')
+    notifyUndoable(
+      kind === 'drop' ? `已放下「${current.content}」` : `「${current.content}」移到以后再说了`,
+      undo
+    )
+  } catch (err) {
+    error.value = (err as Error).message || '操作失败，请重试'
+  } finally {
+    leaving.value = null
+  }
 }
 
 async function save() {

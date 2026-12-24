@@ -445,7 +445,8 @@ describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读
       expect(db.rows('items').find((r) => r.id === 'b')).toMatchObject({ status: 'dropped' })
     }, WAIT)
     await vi.waitFor(() => {
-      expect(wrapper!.text()).not.toContain('过期的传单')
+      // 删除后提示里会带上事项名（可撤销），所以只看列表
+      expect(wrapper!.findAll('li').some((li) => li.text().includes('过期的传单'))).toBe(false)
     }, WAIT)
     await flushPromises()
 
@@ -803,7 +804,7 @@ describe('项目与日程进阶：停滞置顶/超7天提示、委派到点改�
       expect(db.rows('items').find((r) => r.id === 'i-someday')!.status).toBe('dropped')
     }, WAIT)
     await vi.waitFor(() => {
-      expect(wrapper!.text()).not.toContain('学吉他')
+      expect(wrapper!.findAll('li').some((li) => li.text().includes('学吉他'))).toBe(false)
     }, WAIT)
 
     // 学游泳：变成项目（预填条目内容并回到以后再说）
@@ -1222,10 +1223,12 @@ describe('慢网冒烟：点了立刻有反应、不重复提交、失败说清�
     db.hold()
     await wrapper!.find('button[aria-label="完成：回消息"]').trigger('click')
     expect(wrapper!.find('button[aria-label="完成：回消息"]').attributes('aria-busy')).toBe('true')
-    // 同一条的其他操作暂时锁住，别的条目不受影响
+    // 同一条的其他操作暂时锁住
     expect(chip('回消息', '以后再说').attributes('disabled')).toBeDefined()
-    expect(chip('旧传单', '以后再说').attributes('disabled')).toBeUndefined()
 
+    // 切到另一条照常能处理
+    await rowOf('旧传单').find('button[aria-expanded]').trigger('click')
+    expect(chip('旧传单', '以后再说').attributes('disabled')).toBeUndefined()
     await chip('旧传单', '以后再说').trigger('click')
     expect(chip('旧传单', '以后再说').attributes('aria-busy')).toBe('true')
 
@@ -1269,5 +1272,208 @@ describe('慢网冒烟：点了立刻有反应、不重复提交、失败说清�
     await tick().trigger('click')
     await waitText('已完成「交电费」')
     expect(statusOf('a')).toBe('done')
+  })
+})
+
+describe('收件箱：一次处理一条', () => {
+  it('只有当前这条展开操作；点别的条目切过去；处理完自动轮到下一条', async () => {
+    const inbox = (id: string, content: string, created: number) => ({
+      id,
+      owner_id: 'user-1',
+      content,
+      status: 'inbox',
+      project_id: null,
+      scheduled_at: null,
+      is_hard_time: false,
+      waiting_for: null,
+      follow_up_at: null,
+      created_at: created,
+      completed_at: null
+    })
+    db.seed('items', [inbox('a', '买猫粮', 1), inbox('b', '约牙医', 2), inbox('c', '修自行车', 3)])
+    await mountAppSignedIn('/items/inbox')
+    await waitText('3 条待处理')
+
+    const rowOf = (content: string) =>
+      wrapper!.findAll('li').find((li) => li.text().includes(content))!
+    const actionsOf = (content: string) =>
+      rowOf(content)
+        .findAll('.action-tile')
+        .map((b) => b.text().trim())
+    const expanded = () =>
+      wrapper!
+        .findAll('button[aria-expanded="true"]')
+        .filter((b) => !b.classes('action-tile'))
+        .map((b) => b.text().trim())
+
+    // 默认展开第一条，操作齐全；其余折叠
+    expect(expanded()).toEqual(['买猫粮'])
+    expect(actionsOf('买猫粮')).toEqual(['定时间', '委派', '变成项目', '以后再说', '删除'])
+    expect(actionsOf('约牙医')).toEqual([])
+    // 折叠的条目也能直接打勾完成
+    expect(rowOf('修自行车').find('button[aria-label="完成：修自行车"]').exists()).toBe(true)
+
+    // 点第三条切过去，第一条收起
+    await rowOf('修自行车').find('button[aria-expanded]').trigger('click')
+    expect(expanded()).toEqual(['修自行车'])
+    expect(actionsOf('买猫粮')).toEqual([])
+
+    // 处理掉当前这条，自动轮到剩下的第一条
+    await rowOf('修自行车')
+      .findAll('.action-tile')
+      .find((b) => b.text().trim() === '以后再说')!
+      .trigger('click')
+    await vi.waitFor(() => expect(expanded()).toEqual(['买猫粮']), WAIT)
+    await waitText('2 条待处理')
+  })
+})
+
+describe('项目冒烟：随时结束（完成了 / 不做了）与重新打开', () => {
+  it('还有下一步的项目选「不做了」，剩下的移到以后再说；归档显示放弃；可以重新打开', async () => {
+    db.seed('projects', [
+      {
+        id: 'p1',
+        owner_id: 'user-1',
+        title: '学吉他',
+        outcome: '能弹完整一首歌',
+        stalled_since: null,
+        created_at: 1,
+        completed_at: null,
+        archived: false
+      }
+    ])
+    db.seed('items', [
+      {
+        id: 'n1',
+        owner_id: 'user-1',
+        content: '买一把入门吉他',
+        status: 'actionable',
+        project_id: 'p1',
+        scheduled_at: tomorrowAt(10),
+        is_hard_time: false,
+        waiting_for: null,
+        follow_up_at: null,
+        created_at: 2,
+        completed_at: null
+      }
+    ])
+    await mountAppSignedIn('/items/project/p1')
+    await waitText('买一把入门吉他')
+
+    await findButton('结束项目').trigger('click')
+    await waitBodyText('结束「学吉他」')
+    await waitBodyText('还有 1 条下一步没做')
+    findBodyButton('移到以后再说').click()
+    await nextTick()
+    findBodyButton(/^不做了$/).click()
+
+    await waitText('已放下「学吉他」')
+    await waitText('放弃于')
+    expect(db.rows('projects')[0]).toMatchObject({ archived: true, ended_reason: 'dropped' })
+    expect(db.rows('items')[0]).toMatchObject({ status: 'someday', project_id: null })
+    expect(wrapper!.text()).not.toContain('结束项目')
+
+    // 项目页的已归档里标出「放弃」
+    await router.push('/items?view=projects')
+    await findButton('已归档').trigger('click')
+    await vi.waitFor(() => {
+      const row = wrapper!.findAll('li').find((li) => li.text().includes('学吉他'))
+      expect(row?.text()).toContain('放弃')
+    }, WAIT)
+
+    // 重新打开：回到停滞，等着加下一步
+    await router.push('/items/project/p1')
+    await findButton('重新打开').trigger('click')
+    await waitText('刚刚停滞')
+    expect(db.rows('projects')[0]).toMatchObject({ archived: false, ended_reason: null })
+    expect(findButton('添加下一步').exists()).toBe(true)
+  })
+
+  it('停滞的项目也能直接选「完成了」', async () => {
+    db.seed('projects', [
+      {
+        id: 'p2',
+        owner_id: 'user-1',
+        title: '办护照',
+        outcome: '拿到新护照',
+        stalled_since: yesterdayAt(9),
+        created_at: 1,
+        completed_at: null,
+        archived: false
+      }
+    ])
+    await mountAppSignedIn('/items/project/p2')
+    await waitText('已停滞')
+
+    await findButton('结束项目').trigger('click')
+    await waitBodyText('结束「办护照」')
+    // 没有剩下的下一步时不问怎么处理
+    expect(document.body.textContent).not.toContain('条下一步没做')
+    findBodyButton(/^完成了$/).click()
+
+    await waitText('「办护照」完成了')
+    await waitText('完成于')
+    expect(db.rows('projects')[0]).toMatchObject({ archived: true, stalled_since: null })
+  })
+})
+
+describe('日程事项：不做了 / 以后再说', () => {
+  const row = (id: string, content: string) => ({
+    id,
+    owner_id: 'user-1',
+    content,
+    status: 'actionable',
+    project_id: null,
+    scheduled_at: todayAt(15),
+    is_hard_time: false,
+    waiting_for: null,
+    follow_up_at: null,
+    created_at: 1,
+    completed_at: null
+  })
+  const statusOf = (id: string) => db.rows('items').find((r) => r.id === id)!.status
+  /** 只在编辑面板里找按钮：页面上还有同名的「以后再说」标签页 */
+  const sheetButton = (label: string) =>
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="编辑事项"] button')
+    ).find((b) => b.textContent?.trim() === label)!
+  const openEdit = async (content: string) => {
+    await wrapper!
+      .findAll('button')
+      .find((b) => b.text().includes(content))!
+      .trigger('click')
+    await waitPresent('[role="dialog"][aria-label="编辑事项"]')
+  }
+
+  it('编辑面板里点「不做了」：事项离开日程，提示里可以撤销', async () => {
+    db.seed('items', [row('a', '交报销单')])
+    await mountAppSignedIn('/items')
+    await waitText('交报销单')
+
+    await openEdit('交报销单')
+    sheetButton('不做了').click()
+    await waitText('已放下「交报销单」')
+    await waitGone('[role="dialog"][aria-label="编辑事项"]')
+    expect(statusOf('a')).toBe('dropped')
+    expect(wrapper!.find('button[aria-label="完成：交报销单"]').exists()).toBe(false)
+
+    await findButton('撤销').trigger('click')
+    await waitText('已撤销，事项回到原处')
+    expect(statusOf('a')).toBe('actionable')
+    expect(wrapper!.find('button[aria-label="完成：交报销单"]').exists()).toBe(true)
+  })
+
+  it('编辑面板里点「以后再说」：移到以后再说标签', async () => {
+    db.seed('items', [row('b', '研究一下咖啡机')])
+    await mountAppSignedIn('/items')
+    await waitText('研究一下咖啡机')
+
+    await openEdit('研究一下咖啡机')
+    sheetButton('以后再说').click()
+    await waitText('「研究一下咖啡机」移到以后再说了')
+    expect(statusOf('b')).toBe('someday')
+
+    await router.push('/items?view=someday')
+    await waitText('研究一下咖啡机')
   })
 })
