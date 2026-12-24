@@ -312,6 +312,92 @@
     @apply absolute -inset-2.5;
   }
 
+  /* 点了正在等云端：被点的那个按钮自己有动静，而不只是变灰 */
+  button[aria-busy='true'] {
+    cursor: progress;
+  }
+
+  /* 组件里的 disabled 样式带 scoped 属性选择器，优先级更高，这里只能用 important 压住 */
+  button[aria-busy='true']:disabled {
+    opacity: 1 !important;
+  }
+
+  /* 文字按钮：一道光从左往右扫过，像水面上的反光 */
+  button[aria-busy='true']:not(.tick, .switch) {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  button[aria-busy='true']:not(.tick, .switch)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(100deg, transparent 25%, currentColor 50%, transparent 75%);
+    opacity: 0.18;
+    /* 光带占伪元素中间一半，±75% 正好从左边缘走到右边缘，循环时不会有空档 */
+    transform: translateX(-75%);
+    animation: busy-sweep 1.5s linear infinite;
+  }
+
+  /* 完成圆圈：水从底部慢慢涨上来，存好了这一行就消失 */
+  .tick[aria-busy='true'] {
+    @apply border-primary-400;
+  }
+
+  .tick[aria-busy='true']::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: 9999px;
+    background: linear-gradient(to top, theme('colors.primary.400') 50%, transparent 50%);
+    background-size: 100% 200%;
+    background-position: 0 0;
+    animation:
+      tick-fill 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards,
+      tick-bob 1.6s ease-in-out 2.4s infinite alternate;
+  }
+
+  .switch[aria-busy='true']::before {
+    animation: switch-wait 0.8s ease-in-out infinite alternate;
+  }
+
+  @keyframes switch-wait {
+    to {
+      scale: 0.78;
+    }
+  }
+
+  @keyframes busy-sweep {
+    to {
+      transform: translateX(75%);
+    }
+  }
+
+  @keyframes tick-fill {
+    to {
+      background-position: 0 70%;
+    }
+  }
+
+  @keyframes tick-bob {
+    from {
+      background-position: 0 70%;
+    }
+    to {
+      background-position: 0 80%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button[aria-busy='true']:not(.tick, .switch)::before {
+      animation: none;
+      transform: none;
+      opacity: 0.12;
+    }
+  }
+
   /* 开关：可见 48×28，热区 44px 高；button[role=switch] 与 checkbox 通用 */
   .switch {
     @apply relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-calm-300

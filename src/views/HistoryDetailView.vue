@@ -45,6 +45,8 @@
             v-if="activeTab === 'urge'"
             type="button"
             aria-label="删除记录"
+            :aria-busy="isPending(row.id)"
+            :disabled="isPending(row.id)"
             class="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-calm-500 active:bg-calm-100"
             @click="deleteUrgeLog(row.id)"
           >
@@ -72,6 +74,7 @@ import { computed, ref } from 'vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import { notifyError } from '@/utils/notify'
+import { usePending } from '@/composables/usePending'
 import { formatClock } from '@/utils/scheduleGroups'
 import type { InterventionType, Outcome } from '@/types'
 
@@ -162,11 +165,15 @@ const groups = computed(() => {
   return result
 })
 
+const { isPending, run } = usePending()
+
 const deleteUrgeLog = async (id: string) => {
-  try {
-    await store.deleteUrgeLog(id)
-  } catch (err) {
-    notifyError(err, '删除记录失败，请稍后重试')
-  }
+  await run(id, async () => {
+    try {
+      await store.deleteUrgeLog(id)
+    } catch (err) {
+      notifyError(err, '删除记录失败，请稍后重试')
+    }
+  })
 }
 </script>

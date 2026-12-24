@@ -41,7 +41,9 @@ function asArray(rows: AnyRow | AnyRow[]): AnyRow[] {
   return Array.isArray(rows) ? rows : [rows]
 }
 
-export function createFakeDb(options: { ownerId?: string | null; tables?: Record<string, AnyRow[]> } = {}) {
+export function createFakeDb(
+  options: { ownerId?: string | null; tables?: Record<string, AnyRow[]> } = {}
+) {
   const db = {
     ownerId: (options.ownerId === undefined ? 'user-1' : options.ownerId) as string | null,
     tables: {
@@ -58,6 +60,26 @@ export function createFakeDb(options: { ownerId?: string | null; tables?: Record
     nextError: null as FakeError | null,
     /** 指定表上的查询持续返回该错误，直到手动清除 */
     tableErrors: {} as Record<string, FakeError>,
+    /** 写操作（增删改）一律返回该错误，读不受影响；演示「保存失败」用 */
+    writeError: null as FakeError | null,
+    /** 下一次写操作真的写进去了，但回应丢了（返回网络错误） */
+    nextLostResponse: false,
+    /** 写操作延迟这么多毫秒才返回，模拟慢网 */
+    latency: 0,
+    /** hold() 后所有查询都卡住，直到 release() */
+    gate: null as Promise<void> | null,
+    releaseGate: null as (() => void) | null,
+
+    hold() {
+      db.gate = new Promise<void>((resolve) => {
+        db.releaseGate = resolve
+      })
+    },
+    release() {
+      db.releaseGate?.()
+      db.gate = null
+      db.releaseGate = null
+    },
 
     seed(table: string, rows: AnyRow[] | AnyRow) {
       if (!db.tables[table]) db.tables[table] = []
@@ -99,7 +121,10 @@ export function createFakeDb(options: { ownerId?: string | null; tables?: Record
         if (rows.length !== 1) {
           return {
             data: null,
-            error: { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' }
+            error: {
+              code: 'PGRST116',
+              message: 'JSON object requested, multiple (or no) rows returned'
+            }
           }
         }
         return { data: project(rows[0]), error: null }
@@ -110,7 +135,18 @@ export function createFakeDb(options: { ownerId?: string | null; tables?: Record
       return { data: rows.map(project), error: null }
     }
 
-    const execute = () => {
+    const lostResponse = (result: { data: unknown; error: unknown }) => {
+      if (op === 'select' || !db.nextLostResponse || result.error) return result
+      db.nextLostResponse = false
+      return {
+        data: null,
+        error: { kind: 'network', message: 'request failed before a response was received: lost' }
+      }
+    }
+
+    const execute = () => lostResponse(run())
+
+    const run = (): { data: unknown; error: unknown } => {
       db.calls.push({
         table,
         op,
@@ -118,14 +154,18 @@ export function createFakeDb(options: { ownerId?: string | null; tables?: Record
         filters: filters.map((f) => ({ ...f }))
       })
 
-      const injected = db.nextError || db.tableErrors[table]
+      const injected =
+        db.nextError || db.tableErrors[table] || (op !== 'select' ? db.writeError : null)
       if (injected) {
         if (db.nextError) db.nextError = null
         return { data: null, error: { ...injected } }
       }
 
       if (!db.tables[table]) {
-        return { data: null, error: { code: '42P01', message: `relation "${table}" does not exist` } }
+        return {
+          data: null,
+          error: { code: '42P01', message: `relation "${table}" does not exist` }
+        }
       }
 
       const all = db.tables[table]
@@ -168,7 +208,8 @@ export function createFakeDb(options: { ownerId?: string | null; tables?: Record
             : all.map((r) => `${r.owner_id}::${r.id}`)
         )
         for (const row of prepared) {
-          const key = table === 'user_preferences' ? String(row.owner_id) : `${row.owner_id}::${row.id}`
+          const key =
+            table === 'user_preferences' ? String(row.owner_id) : `${row.owner_id}::${row.id}`
           if (keys.has(key)) {
             return {
               data: null,
@@ -268,7 +309,12 @@ export function createFakeDb(options: { ownerId?: string | null; tables?: Record
         return builder
       },
       then(resolve: (v: any) => unknown, reject?: (e: unknown) => unknown) {
-        return Promise.resolve()
+        return Promise.resolve(db.gate)
+          .then(() =>
+            op !== 'select' && db.latency > 0
+              ? new Promise((wait) => setTimeout(wait, db.latency))
+              : undefined
+          )
           .then(() => execute())
           .then(resolve, reject)
       },

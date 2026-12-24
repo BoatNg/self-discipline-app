@@ -39,6 +39,7 @@ import {
   updateUrgeLogRow
 } from '@/services/cloudData'
 import type { Item, Project, Task, UrgeLog } from '@/types'
+import { pendingWrites } from '@/utils/netActivity'
 
 let db: FakeDb
 
@@ -566,5 +567,53 @@ describe('projects / items 数据访问（事项管理域）', () => {
 
     expect(db.rows('projects').map((r) => r.id)).toEqual(['p2'])
     expect(db.rows('items').map((r) => r.id)).toEqual(['i2'])
+  })
+})
+
+describe('慢网与回应丢失', () => {
+  const item = (): Item => ({
+    id: 'i1',
+    content: '约中介看房',
+    status: 'actionable',
+    projectId: null,
+    scheduledAt: 2000,
+    isHardTime: false,
+    waitingFor: null,
+    followUpAt: null,
+    createdAt: 1500,
+    completedAt: null
+  })
+  const network = { kind: 'network', message: 'request failed before a response was received' }
+
+  it('插入已经落库但回应丢了：回查到这行就算成功，不会让人重试出两条', async () => {
+    db.nextLostResponse = true
+    await expect(insertItem(item())).resolves.toBeUndefined()
+    expect(db.rows('items')).toHaveLength(1)
+    // 回查用的是按 id 的读
+    expect(db.calls.at(-1)).toMatchObject({ table: 'items', op: 'select' })
+  })
+
+  it('插入真的没到服务器：照实报失败', async () => {
+    db.nextError = network
+    await expect(insertTask(makeTask())).rejects.toThrow('网络连接失败，请检查网络后重试')
+    expect(db.rows('tasks')).toHaveLength(0)
+  })
+
+  it('非网络错误不回查，直接报错', async () => {
+    db.nextError = { code: '42501', message: 'rls' }
+    await expect(insertUrgeLog(makeUrgeLog())).rejects.toThrow('没有权限操作这条云端数据')
+    expect(db.calls.filter((c) => c.op === 'select')).toHaveLength(0)
+  })
+
+  it('写请求进行中计入「保存中」，读请求不算', async () => {
+    await insertItem(item())
+    db.hold()
+    const reading = fetchItemCloudData()
+    const writing = updateItemRow('i1', { status: 'done' })
+    await Promise.resolve()
+    expect(pendingWrites.value).toBe(1)
+    db.release()
+    await Promise.all([reading, writing])
+    expect(pendingWrites.value).toBe(0)
   })
 })

@@ -21,7 +21,8 @@
               type="button"
               class="tick mt-0.5 shrink-0"
               :aria-label="`完成：${item.content}`"
-              :disabled="busy"
+              :disabled="isPending(item.id)"
+              :aria-busy="isPending(item.id, 'complete')"
               @click="completeItem(item)"
             >
               <svg
@@ -47,7 +48,7 @@
                   type="button"
                   class="action-chip"
                   :class="{ 'action-chip-active': isPanelOpen(item.id, 'schedule') }"
-                  :disabled="busy"
+                  :disabled="isPending(item.id)"
                   :aria-expanded="isPanelOpen(item.id, 'schedule')"
                   @click="openPanel(item.id, 'schedule')"
                 >
@@ -57,22 +58,34 @@
                   type="button"
                   class="action-chip"
                   :class="{ 'action-chip-active': isPanelOpen(item.id, 'delegate') }"
-                  :disabled="busy"
+                  :disabled="isPending(item.id)"
                   :aria-expanded="isPanelOpen(item.id, 'delegate')"
                   @click="openPanel(item.id, 'delegate')"
                 >
                   委派
                 </button>
-                <button type="button" class="action-chip" :disabled="busy" @click="toProject(item)">
+                <button
+                  type="button"
+                  class="action-chip"
+                  :disabled="isPending(item.id)"
+                  @click="toProject(item)"
+                >
                   变成项目
                 </button>
-                <button type="button" class="action-chip" :disabled="busy" @click="toSomeday(item)">
+                <button
+                  type="button"
+                  class="action-chip"
+                  :disabled="isPending(item.id)"
+                  :aria-busy="isPending(item.id, 'someday')"
+                  @click="toSomeday(item)"
+                >
                   以后再说
                 </button>
                 <button
                   type="button"
                   class="action-chip action-chip-danger"
-                  :disabled="busy"
+                  :disabled="isPending(item.id)"
+                  :aria-busy="isPending(item.id, 'drop')"
                   @click="removeItem(item)"
                 >
                   删除
@@ -92,18 +105,28 @@
               id="inbox-schedule-time"
               v-model="scheduleValue"
               aria-label="计划时间"
-              :disabled="busy"
+              :disabled="isPending(item.id)"
             />
-            <HardTimeCheck id="inbox-schedule-hard" v-model="scheduleHard" :disabled="busy" />
+            <HardTimeCheck
+              id="inbox-schedule-hard"
+              v-model="scheduleHard"
+              :disabled="isPending(item.id)"
+            />
             <div class="flex gap-2">
               <button
                 type="submit"
                 class="btn-primary min-h-[44px] flex-1 text-[15px]"
-                :disabled="busy"
+                :disabled="isPending(item.id)"
+                :aria-busy="isPending(item.id, 'schedule')"
               >
-                加入日程
+                {{ isPending(item.id, 'schedule') ? '保存中...' : '加入日程' }}
               </button>
-              <button type="button" class="btn-secondary px-4" :disabled="busy" @click="closePanel">
+              <button
+                type="button"
+                class="btn-secondary px-4"
+                :disabled="isPending(item.id)"
+                @click="closePanel"
+              >
                 取消
               </button>
             </div>
@@ -124,23 +147,29 @@
               aria-label="跟进对象"
               placeholder="例如：张三"
               class="field-input"
-              :disabled="busy"
+              :disabled="isPending(item.id)"
             />
             <DateTimePicker
               id="inbox-followup-time"
               v-model="followUpValue"
               aria-label="跟进时间"
-              :disabled="busy"
+              :disabled="isPending(item.id)"
             />
             <div class="flex gap-2">
               <button
                 type="submit"
                 class="btn-primary min-h-[44px] flex-1 text-[15px]"
-                :disabled="busy"
+                :disabled="isPending(item.id)"
+                :aria-busy="isPending(item.id, 'delegate')"
               >
-                记下跟进
+                {{ isPending(item.id, 'delegate') ? '保存中...' : '记下跟进' }}
               </button>
-              <button type="button" class="btn-secondary px-4" :disabled="busy" @click="closePanel">
+              <button
+                type="button"
+                class="btn-secondary px-4"
+                :disabled="isPending(item.id)"
+                @click="closePanel"
+              >
                 取消
               </button>
             </div>
@@ -160,6 +189,7 @@ import DateTimePicker from '@/components/ui/DateTimePicker.vue'
 import HardTimeCheck from '@/components/ui/HardTimeCheck.vue'
 import { defaultScheduleTimestamp } from '@/utils/scheduleGroups'
 import { notifyError, notifyToast } from '@/utils/notify'
+import { usePending } from '@/composables/usePending'
 import type { Item } from '@/types'
 
 type PanelMode = 'schedule' | 'delegate'
@@ -168,7 +198,7 @@ const router = useRouter()
 const store = useItemStore()
 
 const activePanel = ref<{ itemId: string; mode: PanelMode } | null>(null)
-const busy = ref(false)
+const { isPending, run } = usePending()
 const error = ref('')
 const scheduleValue = ref(defaultScheduleTimestamp())
 const scheduleHard = ref(false)
@@ -188,7 +218,7 @@ function resetPanelFields() {
 }
 
 function openPanel(itemId: string, mode: PanelMode) {
-  if (busy.value) return
+  if (isPending(itemId)) return
   if (isPanelOpen(itemId, mode)) {
     activePanel.value = null
     return
@@ -198,24 +228,42 @@ function openPanel(itemId: string, mode: PanelMode) {
 }
 
 function closePanel() {
-  if (busy.value) return
+  const current = activePanel.value
+  if (current && isPending(current.itemId)) return
   activePanel.value = null
   error.value = ''
 }
 
-async function run(action: () => Promise<unknown>, fallback: string): Promise<boolean> {
-  if (busy.value) return false
-  busy.value = true
-  error.value = ''
-  try {
-    await action()
-    return true
-  } catch (err) {
-    error.value = (err as Error).message || fallback
-    return false
-  } finally {
-    busy.value = false
-  }
+/** 保存成功后收起这一条的面板；等待期间用户可能已经展开了别的条目，那就别动 */
+function closePanelOf(itemId: string) {
+  if (activePanel.value?.itemId === itemId) activePanel.value = null
+}
+
+/**
+ * 对一条事项发起云端操作。同一条还在保存时再点直接忽略，
+ * 其他条目照常可以处理——网络慢时不至于整页都点不动。
+ */
+async function act(
+  itemId: string,
+  action: string,
+  work: () => Promise<unknown>,
+  fallback: string
+): Promise<boolean> {
+  let ok = false
+  await run(
+    itemId,
+    async () => {
+      error.value = ''
+      try {
+        await work()
+        ok = true
+      } catch (err) {
+        error.value = (err as Error).message || fallback
+      }
+    },
+    action
+  )
+  return ok
 }
 
 async function undoComplete(itemId: string) {
@@ -228,39 +276,41 @@ async function undoComplete(itemId: string) {
 }
 
 async function completeItem(item: Item) {
-  if (busy.value) return
-  busy.value = true
-  error.value = ''
-  try {
-    await store.completeItem(item.id)
-    activePanel.value = null
-    notifyToast(`已完成「${item.content}」`, {
-      tone: 'success',
-      actionLabel: '撤销',
-      duration: 6000,
-      onAction: () => {
-        void undoComplete(item.id)
-      }
-    })
-  } catch (err) {
-    error.value = (err as Error).message || '完成事项失败，请重试'
-  } finally {
-    busy.value = false
-  }
+  const ok = await act(
+    item.id,
+    'complete',
+    () => store.completeItem(item.id),
+    '完成事项失败，请重试'
+  )
+  if (!ok) return
+  closePanelOf(item.id)
+  notifyToast(`已完成「${item.content}」`, {
+    tone: 'success',
+    actionLabel: '撤销',
+    duration: 6000,
+    onAction: () => {
+      void undoComplete(item.id)
+    }
+  })
 }
 
 async function toSomeday(item: Item) {
-  const ok = await run(() => store.moveToSomeday(item.id), '移到以后再说失败，请重试')
-  if (ok) activePanel.value = null
+  const ok = await act(
+    item.id,
+    'someday',
+    () => store.moveToSomeday(item.id),
+    '移到以后再说失败，请重试'
+  )
+  if (ok) closePanelOf(item.id)
 }
 
 async function removeItem(item: Item) {
-  const ok = await run(() => store.dropItem(item.id), '删除事项失败，请重试')
-  if (ok) activePanel.value = null
+  const ok = await act(item.id, 'drop', () => store.dropItem(item.id), '删除事项失败，请重试')
+  if (ok) closePanelOf(item.id)
 }
 
 function toProject(item: Item) {
-  if (busy.value) return
+  if (isPending(item.id)) return
   void router.push({
     path: '/items/project/create',
     query: { itemId: item.id, from: 'inbox' }
@@ -268,24 +318,24 @@ function toProject(item: Item) {
 }
 
 async function submitSchedule(item: Item) {
-  if (busy.value) return
+  if (isPending(item.id)) return
   const ts = scheduleValue.value
   if (!Number.isFinite(ts)) {
     error.value = '请选择计划时间'
     return
   }
-  const ok = await run(
-    () => store.scheduleItem(item.id, ts, { isHardTime: scheduleHard.value }),
+  const isHardTime = scheduleHard.value
+  const ok = await act(
+    item.id,
+    'schedule',
+    () => store.scheduleItem(item.id, ts, { isHardTime }),
     '加入日程失败，请重试'
   )
-  if (ok) {
-    activePanel.value = null
-    error.value = ''
-  }
+  if (ok) closePanelOf(item.id)
 }
 
 async function submitDelegate(item: Item) {
-  if (busy.value) return
+  if (isPending(item.id)) return
   const person = waitingFor.value.trim()
   if (!person) {
     error.value = '请填写跟进对象'
@@ -296,11 +346,13 @@ async function submitDelegate(item: Item) {
     error.value = '请选择跟进时间'
     return
   }
-  const ok = await run(() => store.delegateItem(item.id, person, ts), '记下跟进失败，请重试')
-  if (ok) {
-    activePanel.value = null
-    error.value = ''
-  }
+  const ok = await act(
+    item.id,
+    'delegate',
+    () => store.delegateItem(item.id, person, ts),
+    '记下跟进失败，请重试'
+  )
+  if (ok) closePanelOf(item.id)
 }
 </script>
 

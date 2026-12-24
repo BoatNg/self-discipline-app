@@ -85,6 +85,7 @@
                 type="button"
                 class="login-code-btn"
                 :disabled="sending || countdown > 0"
+                :aria-busy="sending"
                 @click="handleSendCode"
               >
                 {{ codeButtonText }}
@@ -96,7 +97,12 @@
 
           <p v-if="formError" class="login-error" role="alert">{{ formError }}</p>
 
-          <button type="submit" class="btn-primary !mt-6 min-h-[52px] w-full" :disabled="submitting">
+          <button
+            type="submit"
+            class="btn-primary !mt-6 min-h-[52px] w-full"
+            :disabled="submitting"
+            :aria-busy="submitting"
+          >
             <span
               v-if="submitting"
               class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"

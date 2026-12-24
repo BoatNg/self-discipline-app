@@ -58,6 +58,7 @@
     <button
       type="submit"
       :disabled="!isFormValid || isCreating"
+      :aria-busy="isCreating"
       class="btn-primary min-h-[52px] w-full"
     >
       {{ isCreating ? '创建中...' : '创建任务' }}
@@ -105,7 +106,7 @@ const isFormValid = computed(() => form.value.name.trim() !== '' && totalDays.va
 
 // 创建任务
 const createTask = async () => {
-  if (!isFormValid.value) return
+  if (!isFormValid.value || isCreating.value) return
 
   errorMessage.value = ''
   isCreating.value = true

@@ -108,6 +108,7 @@
     <CaptureSheet :open="captureOpen" @close="captureOpen = false" />
 
     <RouteProgress />
+    <SaveStatus />
 
     <!-- 全局提示条 -->
     <div class="toast-stack">
@@ -131,6 +132,7 @@ import { useRoute } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import { useItemStore } from '@/stores/useItemStore'
 import RouteProgress from '@/components/RouteProgress.vue'
+import SaveStatus from '@/components/SaveStatus.vue'
 import CaptureSheet from '@/components/CaptureSheet.vue'
 import NavIcon, { type NavIconName } from '@/components/ui/NavIcon.vue'
 import ToastCard from '@/components/ui/ToastCard.vue'

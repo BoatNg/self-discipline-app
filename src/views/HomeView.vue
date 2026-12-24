@@ -4,7 +4,15 @@
       <p class="text-[14px] text-primary-200">{{ dateLabel }}</p>
       <h1 class="mt-6 text-[36px] font-semibold leading-tight">一念之间</h1>
       <p class="mt-1 text-[14px] text-primary-200">{{ summaryLine }}</p>
-      <button type="button" class="pause-btn" @click="startIntervention()">先停 60 秒</button>
+      <button
+        type="button"
+        class="pause-btn"
+        :disabled="starting !== null"
+        :aria-busy="starting === PAUSE"
+        @click="startIntervention()"
+      >
+        先停 60 秒
+      </button>
     </WaveHero>
 
     <TodayItems />
@@ -78,6 +86,8 @@
               type="button"
               class="stop-btn"
               :aria-label="`干预：${task.name}`"
+              :disabled="starting !== null"
+              :aria-busy="starting === task.id"
               @click="handleTaskClick(task)"
             >
               干预
@@ -90,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUrgeStore } from '@/stores/useUrgeStore'
 import TodayItems from '@/components/items/TodayItems.vue'
@@ -146,7 +156,13 @@ const sortedTasks = computed(() => {
   })
 })
 
+/** 正在创建冲动记录：PAUSE 表示「先停 60 秒」，否则是任务 id。慢网下连点只建一条 */
+const PAUSE = '__pause__'
+const starting = ref<string | null>(null)
+
 const startIntervention = async (taskId?: string) => {
+  if (starting.value) return
+  starting.value = taskId ?? PAUSE
   try {
     // 先创建一个冲动记录（干预类型将在 InterventionView 中设置）
     const urgeLog = await store.startIntervention('TIMER')
@@ -159,6 +175,8 @@ const startIntervention = async (taskId?: string) => {
     await router.push({ path: '/intervention', query })
   } catch (err) {
     notifyError(err, '发起干预失败，请稍后重试')
+  } finally {
+    starting.value = null
   }
 }
 

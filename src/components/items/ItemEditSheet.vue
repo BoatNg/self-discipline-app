@@ -62,7 +62,12 @@
 
       <p v-if="error" class="text-[14px] text-clay-600" role="alert">{{ error }}</p>
 
-      <button type="submit" class="btn-primary min-h-[52px] w-full" :disabled="saving">
+      <button
+        type="submit"
+        class="btn-primary min-h-[52px] w-full"
+        :disabled="saving"
+        :aria-busy="saving"
+      >
         {{ saving ? '保存中...' : '保存' }}
       </button>
     </form>

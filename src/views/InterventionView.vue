@@ -3,6 +3,8 @@
     <button
       type="button"
       aria-label="退出干预"
+      :aria-busy="leaving"
+      :disabled="leaving"
       class="relative z-10 -ml-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary-100 active:bg-primary-700"
       @click="cancelIntervention"
     >
@@ -29,6 +31,8 @@
           :key="intervention.type"
           type="button"
           class="flex min-h-[128px] flex-col justify-between rounded-2xl bg-primary-700 p-4 text-left text-[18px] font-medium transition-colors duration-200 active:bg-primary-600"
+          :disabled="selecting !== null"
+          :aria-busy="selecting === intervention.type"
           @click="selectIntervention(intervention.type)"
         >
           <span class="text-primary-300">
@@ -97,7 +101,12 @@
         </button>
       </div>
 
-      <button type="button" class="btn-invert-text mx-auto mt-4" @click="selectRandom">
+      <button
+        type="button"
+        class="btn-invert-text mx-auto mt-4"
+        :disabled="selecting !== null"
+        @click="selectRandom"
+      >
         随机选一个
       </button>
     </div>
@@ -186,18 +195,27 @@ provide('getRouteParams', () => ({
   urgeLogId: activeUrgeLogId.value ?? urgeIdFromRoute ?? undefined
 }))
 
+/** 正在保存选中的干预方式；期间选择页保持可见，被点的卡片显示进度 */
+const selecting = ref<InterventionType | null>(null)
+const leaving = ref(false)
+
 const selectIntervention = async (type: InterventionType) => {
-  showSelection.value = false
+  if (selecting.value) return
 
   // 先把干预类型写入云端，再切到对应步骤
   const logId = activeUrgeLogId.value ?? urgeIdFromRoute
   if (logId) {
+    selecting.value = type
     try {
       await store.assignIntervention(logId, type)
     } catch (err) {
       notifyError(err, '保存干预方式失败，请稍后重试')
+    } finally {
+      selecting.value = null
     }
   }
+
+  showSelection.value = false
 
   // 设置对应的组件
   const componentMap = {
@@ -216,6 +234,8 @@ const selectRandom = () => {
 }
 
 const cancelIntervention = async () => {
+  if (leaving.value) return
+  leaving.value = true
   try {
     // 静默保存未完成的日志（已完成的会被改回未完成）
     await store.cancelIntervention()
@@ -223,5 +243,6 @@ const cancelIntervention = async () => {
     notifyError(err, '退出干预失败，请稍后重试')
   }
   await router.push('/')
+  leaving.value = false
 }
 </script>

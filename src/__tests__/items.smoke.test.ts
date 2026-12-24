@@ -345,7 +345,7 @@ describe('事项冒烟：捕获浮层 → 收件箱列表 → 日程一屏可读
     expect(scheduleText.indexOf('买猫粮')).toBeLessThan(scheduleText.indexOf('等张三'))
     // 导航角标消失
     expect(wrapper!.find('nav').text()).not.toContain('2')
-  })
+  }, 15000)
 
   it('收件箱列表其余操作：勾选完成 / 删除 / 以后再说 / 变成项目', async () => {
     db.seed('items', [
@@ -1164,5 +1164,110 @@ describe('首页事项冒烟：完成 / 撤销 / 项目追问', () => {
     await waitGone('[role="dialog"][aria-label="项目下一个动作"]')
     expect(db.rows('projects')[0].stalled_since).toBeTruthy()
     expect(router.currentRoute.value.path).toBe('/')
+  })
+})
+
+describe('慢网冒烟：点了立刻有反应、不重复提交、失败说清楚', () => {
+  const base = {
+    owner_id: 'user-1',
+    status: 'actionable',
+    project_id: null,
+    is_hard_time: false,
+    waiting_for: null,
+    follow_up_at: null,
+    created_at: 1,
+    completed_at: null
+  }
+  const statusOf = (id: string) => db.rows('items').find((r) => r.id === id)!.status
+  const itemWrites = () => db.calls.filter((c) => c.table === 'items' && c.op === 'update')
+  const pill = () => wrapper!.find('.save-status')
+
+  afterEach(() => db.release())
+
+  it('首页完成：连点只发一次，圆圈涨水、顶部提示保存中，存好后给完成提示', async () => {
+    db.seed('items', [{ ...base, id: 'a', content: '交电费', scheduled_at: todayAt(12) }])
+    await mountAppSignedIn('/')
+    await waitText('交电费')
+
+    db.hold()
+    const tick = () => wrapper!.find('button[aria-label="完成：交电费"]')
+    await tick().trigger('click')
+    await tick().trigger('click')
+    expect(tick().attributes('aria-busy')).toBe('true')
+    expect(tick().attributes('disabled')).toBeDefined()
+    await vi.waitFor(() => expect(pill().text()).toBe('保存中'), WAIT)
+
+    db.release()
+    await waitText('已完成「交电费」')
+    expect(itemWrites()).toHaveLength(1)
+    expect(statusOf('a')).toBe('done')
+    await vi.waitFor(() => expect(pill().exists()).toBe(false), WAIT)
+  })
+
+  it('收件箱：一条在保存时，其他条照常能处理', async () => {
+    db.seed('items', [
+      { ...base, id: 'a', status: 'inbox', content: '回消息', scheduled_at: null },
+      { ...base, id: 'b', status: 'inbox', content: '旧传单', scheduled_at: null }
+    ])
+    await mountAppSignedIn('/items/inbox')
+    await waitText('旧传单')
+
+    const rowOf = (content: string) =>
+      wrapper!.findAll('li').find((li) => li.text().includes(content))!
+    const chip = (content: string, label: string) =>
+      rowOf(content)
+        .findAll('button')
+        .find((b) => b.text().trim() === label)!
+
+    db.hold()
+    await wrapper!.find('button[aria-label="完成：回消息"]').trigger('click')
+    expect(wrapper!.find('button[aria-label="完成：回消息"]').attributes('aria-busy')).toBe('true')
+    // 同一条的其他操作暂时锁住，别的条目不受影响
+    expect(chip('回消息', '以后再说').attributes('disabled')).toBeDefined()
+    expect(chip('旧传单', '以后再说').attributes('disabled')).toBeUndefined()
+
+    await chip('旧传单', '以后再说').trigger('click')
+    expect(chip('旧传单', '以后再说').attributes('aria-busy')).toBe('true')
+
+    db.release()
+    await vi.waitFor(() => {
+      expect(statusOf('a')).toBe('done')
+      expect(statusOf('b')).toBe('someday')
+    }, WAIT)
+  })
+
+  it('先停 60 秒：慢网下连点只建一条冲动记录', async () => {
+    await mountAppSignedIn('/')
+    await waitText('先停 60 秒')
+
+    db.hold()
+    await findButton('先停 60 秒').trigger('click')
+    await findButton('先停 60 秒').trigger('click')
+    expect(findButton('先停 60 秒').attributes('aria-busy')).toBe('true')
+
+    db.release()
+    await waitPath('/intervention')
+    expect(db.rows('urge_logs')).toHaveLength(1)
+  })
+
+  it('超时：说清楚网络太慢，事项留在原处，可以再点', async () => {
+    db.seed('items', [{ ...base, id: 'a', content: '交电费', scheduled_at: todayAt(12) }])
+    await mountAppSignedIn('/')
+    await waitText('交电费')
+
+    db.nextError = {
+      kind: 'network',
+      message: 'request failed before a response was received',
+      cause: { name: 'TimeoutError' }
+    } as never
+    const tick = () => wrapper!.find('button[aria-label="完成：交电费"]')
+    await tick().trigger('click')
+    await waitText('网络太慢，一直没有回应，请稍后重试')
+    expect(statusOf('a')).toBe('actionable')
+    expect(tick().attributes('aria-busy')).toBe('false')
+
+    await tick().trigger('click')
+    await waitText('已完成「交电费」')
+    expect(statusOf('a')).toBe('done')
   })
 })

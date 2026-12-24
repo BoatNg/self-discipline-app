@@ -1,6 +1,7 @@
 import { createWorkBuddyCloud } from '@tencent-ai/workbuddy-cloud-sdk'
 import { CLOUD_PUBLIC_CONFIG } from '@/config/cloud'
 import type { Database } from '@/types/database'
+import { createTimedFetch } from '@/utils/netActivity'
 
 /**
  * 全应用唯一的云服务客户端。
@@ -9,7 +10,8 @@ import type { Database } from '@/types/database'
 export const cloud = createWorkBuddyCloud<Database>({
   endpoint: CLOUD_PUBLIC_CONFIG.endpoint,
   oauthRelayBaseUrl: CLOUD_PUBLIC_CONFIG.oauthRelayBaseUrl,
-  publishableKey: CLOUD_PUBLIC_CONFIG.publishableKey
+  publishableKey: CLOUD_PUBLIC_CONFIG.publishableKey,
+  fetch: createTimedFetch()
 })
 
 /** 认证与数据库的错误形状不完全一致，这里按结构提取可读信息 */
@@ -17,6 +19,16 @@ interface ErrorLike {
   message?: string
   code?: string
   kind?: string
+  cause?: unknown
+}
+
+function networkMessage(error: ErrorLike): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false)
+    return '网络断开了，连上后再试'
+  if ((error.cause as { name?: string } | undefined)?.name === 'TimeoutError') {
+    return '网络太慢，一直没有回应，请稍后重试'
+  }
+  return '网络连接失败，请检查网络后重试'
 }
 
 /**
@@ -32,7 +44,7 @@ export function toFriendlyMessage(error: ErrorLike | null | undefined, fallback:
   if (code === '23505') return '云端已存在相同记录，请刷新后重试'
   if (code === '42501') return '没有权限操作这条云端数据'
   if (code === '42P01') return '云端数据表不存在，请联系开发者处理'
-  if (error.kind === 'network') return '网络连接失败，请检查网络后重试'
+  if (error.kind === 'network') return networkMessage(error)
   if (error.kind === 'unauthenticated' || code === 'invalid_grant') {
     return '登录状态已失效，请重新登录'
   }

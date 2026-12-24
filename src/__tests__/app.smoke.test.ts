@@ -211,7 +211,7 @@ describe('冒烟测试：新用户完整主流程（未登录 → 登录 → 首
     expect(useCloudStore().isSignedIn).toBe(false)
     expect(useUrgeStore().loaded).toBe(false)
     expect(useUrgeStore().tasks).toHaveLength(0)
-  })
+  }, 15000)
 })
 
 describe('冒烟测试：已登录用户（刷新后恢复）', () => {

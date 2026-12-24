@@ -14,6 +14,7 @@
           :key="entry.item.id"
           :entry="entry"
           :now="now"
+          :pending="isPending(entry.item.id)"
           @complete="handleComplete(entry)"
           @edit="editingItemId = entry.item.id"
           @reschedule="reschedulingItemId = entry.item.id"
@@ -39,6 +40,7 @@ import RescheduleModal from '@/components/items/RescheduleModal.vue'
 import ScheduleEntryRow from '@/components/items/ScheduleEntryRow.vue'
 import type { ScheduleEntry } from '@/utils/scheduleGroups'
 import { notifyError, notifyToast } from '@/utils/notify'
+import { usePending } from '@/composables/usePending'
 
 /** 按组展示日程事项，自带完成 / 撤销 / 编辑 / 改期；日程页与首页共用 */
 defineProps<{
@@ -49,6 +51,7 @@ defineProps<{
 const emit = defineEmits<{ (e: 'follow-up', projectId: string): void }>()
 
 const store = useItemStore()
+const { isPending, run } = usePending()
 const editingItemId = ref<string | null>(null)
 const reschedulingItemId = ref<string | null>(null)
 
@@ -62,6 +65,11 @@ async function undoComplete(itemId: string) {
 }
 
 async function handleComplete(entry: ScheduleEntry) {
+  // 慢网下连点同一个圆圈只发一次；别的行照样能点
+  await run(entry.item.id, () => completeEntry(entry))
+}
+
+async function completeEntry(entry: ScheduleEntry) {
   try {
     const result = await store.completeItem(entry.item.id)
     // 完成的是项目最后一条未完成下一步时，由所在页面弹 FollowUpModal 追问；

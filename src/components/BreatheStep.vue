@@ -17,7 +17,14 @@
 
     <div class="relative">
       <button v-if="isCompleted" type="button" class="btn-invert" @click="goToResult">完成</button>
-      <button v-else type="button" class="btn-invert-text w-full" @click="skipBreathing">
+      <button
+        v-else
+        type="button"
+        class="btn-invert-text w-full"
+        :disabled="skipping"
+        :aria-busy="skipping"
+        @click="skipBreathing"
+      >
         跳过
       </button>
     </div>
@@ -102,7 +109,11 @@ const goToResult = () => {
   router.push({ path: '/result', query })
 }
 
+const skipping = ref(false)
+
 const skipBreathing = async () => {
+  if (skipping.value) return
+  skipping.value = true
   if (breatheTimer.value) {
     clearTimeout(breatheTimer.value)
   }

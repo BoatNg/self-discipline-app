@@ -17,11 +17,7 @@
           :class="isStalled ? 'text-clay-600' : 'text-calm-500'"
         >
           <span>{{
-            isStalled
-              ? stalledDays > 0
-                ? `已停滞 ${stalledDays} 天`
-                : '刚刚停滞'
-              : '下一步'
+            isStalled ? (stalledDays > 0 ? `已停滞 ${stalledDays} 天` : '刚刚停滞') : '下一步'
           }}</span>
           <span
             v-if="!isStalled && openItems.length > 0"
@@ -43,6 +39,7 @@
               class="tick"
               :aria-label="`完成：${item.content}`"
               :disabled="completingId !== null"
+              :aria-busy="completingId === item.id"
               @click="completeNext(item)"
             >
               <svg
@@ -93,6 +90,7 @@
               type="submit"
               class="btn-primary min-h-[52px] flex-1"
               :disabled="savingNext"
+              :aria-busy="savingNext"
             >
               {{ savingNext ? '保存中...' : '保存下一步' }}
             </button>

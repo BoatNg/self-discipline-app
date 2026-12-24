@@ -35,6 +35,7 @@
             class="check-in"
             :class="{ 'is-done': hasCheckedInToday, 'checkin-button-pop': showCheckInBurst }"
             :disabled="hasCheckedInToday || isCheckingIn"
+            :aria-busy="isCheckingIn"
             @click="handleCheckIn"
           >
             {{ hasCheckedInToday ? '已打卡' : isCheckingIn ? '打卡中' : '打卡' }}
@@ -98,6 +99,7 @@
           type="button"
           class="btn-primary"
           :disabled="canceling"
+          :aria-busy="canceling"
           @click="cancelTodayCheckIn"
         >
           {{ canceling ? '取消中...' : '确认取消' }}

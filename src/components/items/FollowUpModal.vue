@@ -27,16 +27,29 @@
         type="submit"
         class="btn-primary min-h-[52px] w-full"
         :disabled="saving || !canSaveNext"
+        :aria-busy="savingAction === 'next'"
       >
         {{ saving ? '保存中...' : '保存' }}
       </button>
     </form>
 
     <div class="mt-2 grid grid-cols-2 gap-2">
-      <button type="button" class="btn-secondary" :disabled="saving" @click="finishProject">
+      <button
+        type="button"
+        class="btn-secondary"
+        :disabled="saving"
+        :aria-busy="savingAction === 'finish'"
+        @click="finishProject"
+      >
         项目已完成
       </button>
-      <button type="button" class="btn-secondary" :disabled="saving" @click="stallProject">
+      <button
+        type="button"
+        class="btn-secondary"
+        :disabled="saving"
+        :aria-busy="savingAction === 'stall'"
+        @click="stallProject"
+      >
         暂时想不出
       </button>
     </div>
@@ -57,6 +70,8 @@ const store = useItemStore()
 const content = ref('')
 const scheduleValue = ref(defaultScheduleTimestamp())
 const saving = ref(false)
+/** 三个出口共用 saving，这里记下点的是哪个，好让那个按钮自己动起来 */
+const savingAction = ref<'next' | 'finish' | 'stall' | null>(null)
 const error = ref('')
 
 const project = computed(() => store.getProject(props.projectId))
@@ -88,6 +103,7 @@ async function saveNext() {
   error.value = ''
   saving.value = true
   try {
+    savingAction.value = 'next'
     await store.addNextAction(props.projectId, {
       content: content.value.trim(),
       scheduledAt
@@ -97,6 +113,7 @@ async function saveNext() {
     error.value = (err as Error).message || '保存失败，请重试'
   } finally {
     saving.value = false
+    savingAction.value = null
   }
 }
 
@@ -105,12 +122,14 @@ async function finishProject() {
   error.value = ''
   saving.value = true
   try {
+    savingAction.value = 'finish'
     await store.completeProject(props.projectId)
     emit('done')
   } catch (err) {
     error.value = (err as Error).message || '操作失败，请重试'
   } finally {
     saving.value = false
+    savingAction.value = null
   }
 }
 
@@ -119,12 +138,14 @@ async function stallProject() {
   error.value = ''
   saving.value = true
   try {
+    savingAction.value = 'stall'
     await store.markProjectStalled(props.projectId)
     emit('done')
   } catch (err) {
     error.value = (err as Error).message || '操作失败，请重试'
   } finally {
     saving.value = false
+    savingAction.value = null
   }
 }
 </script>

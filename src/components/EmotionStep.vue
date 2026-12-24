@@ -53,6 +53,7 @@
       <button
         type="button"
         :disabled="selectedEmotions.length === 0 || submitting"
+        :aria-busy="submitting"
         class="btn-invert"
         @click="completeAndGo"
       >

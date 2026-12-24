@@ -84,6 +84,7 @@
                   class="flex min-h-[44px] items-center px-1.5 text-[13px] font-medium text-clay-600 disabled:opacity-45"
                   :aria-label="`${ACTION_LABELS[pending.action].confirmLabel}：${entry.title}`"
                   :disabled="workingId === entry.id"
+                  :aria-busy="workingId === entry.id"
                   @click="confirmAction(entry)"
                 >
                   确认
@@ -159,10 +160,7 @@ interface PendingConfirm {
   title: string
 }
 
-const ACTION_LABELS: Record<
-  ConfirmAction,
-  { confirmLabel: string; cancelLabel: string }
-> = {
+const ACTION_LABELS: Record<ConfirmAction, { confirmLabel: string; cancelLabel: string }> = {
   delete: { confirmLabel: '确认删除', cancelLabel: '取消删除' },
   uncomplete: { confirmLabel: '确认取消完成', cancelLabel: '保留完成' },
   cancelCheckin: { confirmLabel: '确认取消打卡', cancelLabel: '保留打卡' }

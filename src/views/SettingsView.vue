@@ -42,6 +42,8 @@
                 class="switch"
                 :aria-checked="task.isEnabled"
                 :aria-label="`启用：${task.name}`"
+                :aria-busy="isPending(task.id)"
+                :disabled="isPending(task.id)"
                 @click="handleToggleTask(task)"
               ></button>
               <button
@@ -99,6 +101,7 @@
       <button
         type="button"
         :disabled="signingOut"
+        :aria-busy="signingOut"
         class="btn-secondary min-h-[52px] w-full"
         @click="handleSignOut"
       >
@@ -121,6 +124,7 @@
       <button
         type="button"
         :disabled="clearing"
+        :aria-busy="clearing"
         class="btn-primary mt-5 min-h-[52px] w-full !bg-clay-500 active:!bg-clay-600"
         @click="confirmClearData"
       >
@@ -138,6 +142,7 @@
       <button
         type="button"
         :disabled="deletingTask"
+        :aria-busy="deletingTask"
         class="btn-primary mt-5 min-h-[52px] w-full !bg-clay-500 active:!bg-clay-600"
         @click="confirmTaskDelete"
       >
@@ -158,6 +163,7 @@ import { useCloudStore } from '@/stores/useCloudStore'
 import { useNotification } from '@/composables/useNotification'
 import { useAppUpdate } from '@/composables/useAppUpdate'
 import { notifyError } from '@/utils/notify'
+import { usePending } from '@/composables/usePending'
 import NotificationContainer from '@/components/NotificationContainer.vue'
 import type { Task } from '@/types'
 import { getTaskOutcomeLabel, isMilestoneOutcome } from '@/utils/taskStatus'
@@ -299,13 +305,18 @@ const taskNote = (task: Task) => {
   return `${head}，抗住 ${stats?.resistedCount || 0} / ${stats?.associationCount || 0} 次`
 }
 
+const { isPending, run } = usePending()
+
 const handleToggleTask = async (task: Task) => {
   if (isTaskEnded(task)) return
-  try {
-    await store.toggleTask(task.id)
-  } catch (err) {
-    notifyError(err, '更新任务状态失败，请稍后重试')
-  }
+  // 开关在保存期间不接受第二次点击，免得两次请求先后落库把状态弄反
+  await run(task.id, async () => {
+    try {
+      await store.toggleTask(task.id)
+    } catch (err) {
+      notifyError(err, '更新任务状态失败，请稍后重试')
+    }
+  })
 }
 </script>
 

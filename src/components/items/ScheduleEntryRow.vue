@@ -4,6 +4,8 @@
       type="button"
       class="tick"
       :aria-label="`完成：${entry.item.content}`"
+      :aria-busy="pending"
+      :disabled="pending"
       @click="$emit('complete')"
     >
       <svg
@@ -30,7 +32,10 @@
         <span class="block break-words text-[16px] leading-snug text-calm-900">
           {{ entry.item.content }}
         </span>
-        <span v-if="hasMeta" class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] leading-none">
+        <span
+          v-if="hasMeta"
+          class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] leading-none"
+        >
           <span
             v-if="entry.project"
             class="inline-block max-w-full truncate rounded-md bg-primary-100 px-1.5 py-0.5 text-[11px] font-medium text-primary-800"
@@ -70,6 +75,8 @@ import { formatClock } from '@/utils/scheduleGroups'
 const props = defineProps<{
   entry: ScheduleEntry
   now: number
+  /** 正在保存完成状态 */
+  pending?: boolean
 }>()
 
 defineEmits<{

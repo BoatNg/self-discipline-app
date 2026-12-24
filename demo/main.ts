@@ -5,6 +5,8 @@
  *   ?splash=loading|slow|failed  开屏停在某个状态
  *   ?boot=8000                   数据延迟这么多毫秒才返回
  *   ?route=3000                  每次切换页面延迟这么多毫秒
+ *   ?latency=3500                每次保存延迟这么多毫秒才返回（模拟慢网）
+ *   ?writeFail=timeout           保存一律按「网络超时」失败
  */
 import { cloud } from '@/utils/cloud'
 import { createFakeAuth, createFakeDb } from '../src/__tests__/fakeCloud'
@@ -54,6 +56,22 @@ if (pinned === 'loading') {
   setInterval(() => window.__splash?.show('loading'), 4000)
 } else if (pinned) {
   window.__splash?.show(pinned)
+}
+
+// 慢网只作用在启动之后的保存上，开屏和首屏数据照常
+const latency = Number(params.get('latency')) || 0
+const writeFail = params.get('writeFail')
+if (latency || writeFail) {
+  const { default: router } = await import('../src/router')
+  await router.isReady()
+  db.latency = latency
+  if (writeFail === 'timeout') {
+    db.writeError = {
+      kind: 'network',
+      message: 'request failed before a response was received',
+      cause: { name: 'TimeoutError' }
+    } as typeof db.writeError
+  }
 }
 
 const routeDelay = Number(params.get('route')) || 0

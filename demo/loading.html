@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>一念 加载效果</title>
+    <title>一念 加载与保存效果</title>
     <style>
       body {
         margin: 0;
@@ -101,12 +101,49 @@
         </figcaption>
       </figure>
     </main>
+    <h1>点了之后</h1>
+    <main>
+      <figure>
+        <iframe src="/demo.html?latency=3500" title="慢网下点完成"></iframe>
+        <figcaption>
+          <h2>慢网下点完成</h2>
+          <p>保存要 3.5 秒：点圆圈，水慢慢涨上来，顶部出现「保存中」。连点也只存一次</p>
+          <button type="button">重来</button>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?latency=3500#/items/inbox" title="收件箱"></iframe>
+        <figcaption>
+          <h2>收件箱</h2>
+          <p>一条在保存时，同一条的按钮先锁住，其他条照常能处理</p>
+          <button type="button">重来</button>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?latency=9000" title="网络很慢"></iframe>
+        <figcaption>
+          <h2>网络很慢</h2>
+          <p>保存要 9 秒：超过 6 秒提示变成「网络有点慢，还在保存」</p>
+          <button type="button">重来</button>
+        </figcaption>
+      </figure>
+      <figure>
+        <iframe src="/demo.html?latency=1500&writeFail=timeout" title="保存失败"></iframe>
+        <figcaption>
+          <h2>保存失败</h2>
+          <p>超时就照实说，事项留在原处，可以再点</p>
+          <button type="button">重来</button>
+        </figcaption>
+      </figure>
+    </main>
     <script>
       document.querySelectorAll('button').forEach((button) => {
         const frame = button.closest('figure').querySelector('iframe')
         button.addEventListener('click', () => {
-          // 应用用 hash 路由，重设 src 只会改 hash，这里要整页重来
-          frame.contentWindow.location.replace(frame.getAttribute('src') + '&t=' + Date.now())
+          // 应用用 hash 路由，重设 src 只会改 hash，这里要整页重来；时间戳要放在 # 前面
+          const [path, hash] = frame.getAttribute('src').split('#')
+          const url = path + '&t=' + Date.now() + (hash ? '#' + hash : '')
+          frame.contentWindow.location.replace(url)
         })
       })
     </script>

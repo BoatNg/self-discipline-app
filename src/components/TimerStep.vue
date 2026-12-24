@@ -12,7 +12,16 @@
 
     <div class="relative">
       <button v-if="isCompleted" type="button" class="btn-invert" @click="goToResult">完成</button>
-      <button v-else type="button" class="btn-invert-text w-full" @click="skipTimer">跳过</button>
+      <button
+        v-else
+        type="button"
+        class="btn-invert-text w-full"
+        :disabled="skipping"
+        :aria-busy="skipping"
+        @click="skipTimer"
+      >
+        跳过
+      </button>
     </div>
   </div>
 </template>
@@ -100,7 +109,11 @@ const goToResult = () => {
 }
 
 // 跳过等待
+const skipping = ref(false)
+
 const skipTimer = async () => {
+  if (skipping.value) return
+  skipping.value = true
   if (timer.value) {
     clearInterval(timer.value)
   }

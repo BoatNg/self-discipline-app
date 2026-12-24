@@ -44,6 +44,7 @@
         type="button"
         class="btn-invert mt-auto"
         :disabled="!selectedOutcome || completing"
+        :aria-busy="completing"
         @click="completeIntervention"
       >
         {{ completing ? '保存中...' : '完成记录' }}
@@ -111,8 +112,13 @@
           placeholder="新任务，例如：不刷短视频"
           class="field-input min-w-0 flex-1"
         />
-        <button type="submit" :disabled="!newTaskName.trim()" class="btn-primary shrink-0">
-          添加
+        <button
+          type="submit"
+          :disabled="!newTaskName.trim() || addingTask"
+          :aria-busy="addingTask"
+          class="btn-primary shrink-0"
+        >
+          {{ addingTask ? '添加中...' : '添加' }}
         </button>
       </form>
     </BaseSheet>
@@ -228,9 +234,12 @@ const clearTaskSelection = () => {
   showTaskSelection.value = false
 }
 
+const addingTask = ref(false)
+
 const addTaskFromResult = async () => {
   const name = newTaskName.value.trim()
-  if (!name) return
+  if (!name || addingTask.value) return
+  addingTask.value = true
   try {
     const newTask = await store.addTask(name)
     // 自动关联新创建的任务
@@ -239,6 +248,8 @@ const addTaskFromResult = async () => {
     showTaskSelection.value = false
   } catch (err) {
     notifyError(err, '创建任务失败，请稍后重试')
+  } finally {
+    addingTask.value = false
   }
 }
 

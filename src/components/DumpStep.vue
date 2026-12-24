@@ -29,6 +29,7 @@
     <button
       type="button"
       :disabled="!canSubmit || submitting"
+      :aria-busy="submitting"
       class="btn-invert mt-auto"
       @click="finish"
     >

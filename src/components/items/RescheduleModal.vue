@@ -7,6 +7,7 @@
       type="button"
       class="btn-primary mt-4 min-h-[52px] w-full"
       :disabled="saving"
+      :aria-busy="saving"
       @click="save"
     >
       {{ saving ? '保存中...' : '确定改期' }}
